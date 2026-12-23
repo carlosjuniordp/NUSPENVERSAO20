@@ -3,7 +3,31 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#154c2d">
   <title>NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</title>
+  <!--
+    ATUALIZAÇÃO DE 23/12/2026
+    Decreto nº 13.218/2026
+      - Terceiro decreto (ref. 25/12/2026) na seleção, na falta grave, no cálculo e no relatório.
+      - Impeditivos novos: arts. 2º e 3º da Lei 15.358/2026 (art. 1º, IV) e vicaricídio, art. 121-B do CP
+        (hediondo pela Lei 15.384/2026).
+      - Hediondo pela fração do SEEU: além de 40% e 50%, lê 55%, 60%, 70%, 75%, 80% e 85% do art. 112 da LEP
+        (redação das Leis 13.964/2019, 14.994/2024 e 15.358/2026) e 3/5.
+      - Relatório do SEEU anterior a 25/12 deixou de ser recusado: a pena cumprida é projetada e o relatório avisa.
+      - Delito com fato posterior a 25/12 de um decreto não entra na soma daquele decreto (art. 7º, caput).
+    Correções que valem para os três decretos
+      - Penas, frações e saldos na mesma base: ano de 360 dias, mês de 30. Antes o requisito total saía em 365.
+      - Datas por anos, meses e dias de calendário (intervaloAMD).
+      - Lei 10.826/2003, arts. 16 (uso proibido), 17 e 18: a regra existia, mas a expressão regular nunca casava.
+      - Artigos com letra (147-A, 216-A, 217-A, 288-A...) lidos com a letra.
+      - Pena total zerada: o app pede o valor em vez de concluir ELEGÍVEL.
+      - Preenchimento manual: o total ignorava o primeiro delito digitado e o relatório atribuía a diferença a comutações.
+      - Processo já "(Extinta)" no SEEU: ao editar ou remover, a pena dele era descontada de novo do total, e a seção II
+        atribuía a diferença a comutações anteriores.
+      - Rótulos: comutação geral é o art. 13 e indulto é o art. 9º, nos três decretos.
+      - Trava autônoma: com dois impeditivos e só um com data de início, o cálculo falhava sem gerar relatório.
+    Visual: paleta verde a partir do verde do símbolo da Defensoria (#154c2d).
+  -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -17,268 +41,317 @@
             serif: ['"Source Serif 4"', 'Georgia', 'serif'],
             sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
           },
+          // Famílias de verde. brand-800 é o verde do símbolo da Defensoria; red fica só para impedimento.
           colors: {
-            brand: { 50:'#f0fdf4', 100:'#dcfce7', 200:'#bbf7d0', 500:'#22c55e', 600:'#16a34a', 700:'#15803d', 800:'#166534', 900:'#14532d' },
-            ink: { 50:'#f8fafc', 100:'#f1f5f9', 200:'#e2e8f0', 300:'#cbd5e1', 400:'#94a3b8', 500:'#64748b', 600:'#475569', 700:'#334155', 800:'#1e293b', 900:'#0f172a' },
+            brand: { 50:'#effaf1', 100:'#def3e3', 200:'#bde5c7', 300:'#94cea4', 400:'#68b17f', 500:'#499262', 600:'#2e794a', 700:'#196237', 800:'#154c2d', 900:'#04381b', 950:'#03230f' },
+            folha: { 50:'#ecfced', 100:'#d8f6da', 200:'#b2eab7', 300:'#81d58b', 400:'#49b95d', 500:'#21993f', 600:'#007d2b', 700:'#006521', 800:'#004f18', 900:'#00390f' },
+            jade:  { 50:'#ecfbf4', 100:'#d8f5e7', 200:'#b1e8ce', 300:'#7fd2ae', 400:'#46b68c', 500:'#19966e', 600:'#007b58', 700:'#006246', 800:'#004e36', 900:'#003726' },
+            lima:  { 50:'#f5f9e8', 100:'#eaf1d2', 200:'#d5e0a6', 300:'#b8c771', 400:'#99a934', 500:'#7b8a00', 600:'#636f00', 700:'#4f5900', 800:'#3e4600', 900:'#2c3200' },
+            musgo: { 50:'#f3f9f0', 100:'#e7f1df', 200:'#cee0c1', 300:'#aec79a', 400:'#8baa72', 500:'#6d8b55', 600:'#55723d', 700:'#425c2a', 800:'#32491e', 900:'#223412' },
+            agua:  { 50:'#eefaf8', 100:'#dcf3ef', 200:'#b9e3dc', 300:'#8dccc2', 400:'#5eafa4', 500:'#3d9086', 600:'#1e776d', 700:'#006057', 800:'#004c45', 900:'#003631' },
+            ink:   { 50:'#f4f8f5', 100:'#e7efe9', 200:'#cfdcd3', 300:'#a9bcaf', 400:'#61756a', 500:'#50635a', 600:'#41524a', 700:'#31413a', 800:'#22312a', 900:'#14201a' },
+            red:   { 50:'#fff4f3', 100:'#ffe6e4', 200:'#f8c9c4', 300:'#eba39c', 400:'#d9716b', 500:'#c04a46', 600:'#a82c2c', 700:'#8f1d22', 800:'#741218', 900:'#56080d' },
           }
         }
       }
     }
   </script>
   <style>
-    body { font-family: 'DM Sans', system-ui, sans-serif; background: #f8fafc; }
+    body { font-family: 'DM Sans', system-ui, sans-serif; background: #e4f3e8; color: #22312a; }
     .font-serif { font-family: 'Source Serif 4', Georgia, serif; }
-    
+
+    /* Cabeçalho e régua de verdes */
+    .topo { background: #154c2d; }
+    .topo-titulo { color: #ffffff; }
+    .topo-texto { color: #bde5c7; }
+    .topo-logo { width: 76px; height: 76px; margin: -5px; clip-path: inset(7% round 12px); } /* corta as linhas soltas nas bordas da imagem */
+    .regua { display: flex; height: 8px; }
+    .regua > span { flex: 1; }
+
+    /* Cada decreto tem o seu verde, no formulário e no relatório */
+    .d2024 { --tom: #636f00; --tom-claro: #f5f9e8; --tom-linha: #d5e0a6; }
+    .d2025 { --tom: #007b58; --tom-claro: #ecfbf4; --tom-linha: #b1e8ce; }
+    .d2026 { --tom: #154c2d; --tom-claro: #e2f3e7; --tom-linha: #a9d8b6; }
+    [class].tom-fundo { background: var(--tom-claro); border-color: var(--tom-linha); }
+    [class].tom-faixa { border-left: 6px solid var(--tom); }
+    [class].tom-texto { color: var(--tom); }
+    [class].tom-cheio { background: var(--tom); color: #ffffff; }
+
     /* Loader */
-    .loader { border: 3px solid #e2e8f0; border-top: 3px solid #16a34a; border-radius: 50%; width: 36px; height: 36px; animation: spin .8s linear infinite; }
+    .loader { border: 3px solid #bde5c7; border-top: 3px solid #007d2b; border-radius: 50%; width: 36px; height: 36px; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    
+
     /* Smooth transitions */
     .fade-in { animation: fadeIn .3s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    
+
     /* Input focus */
-    input:focus, select:focus { outline: none; border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,.12); }
-    
+    input:focus, select:focus { outline: none; border-color: #007d2b; box-shadow: 0 0 0 3px rgba(0,125,43,.18); }
+    button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px solid #49b95d; outline-offset: 2px; }
+
     /* Custom scrollbar */
-    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar { width: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-    
+    ::-webkit-scrollbar-thumb { background: #94cea4; border-radius: 4px; }
+
     /* Number input arrows */
     input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
-    
+
     /* Tooltip */
     .tooltip { position: relative; }
-    .tooltip::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 4px 10px; border-radius: 6px; font-size: 11px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .tooltip::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #154c2d; color: white; padding: 4px 10px; border-radius: 6px; font-size: 11px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
     .tooltip:hover::after { opacity: 1; }
-    
+
     /* Print styles */
     @media print {
+      @page { margin: 10mm; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       body { margin: 0; padding: 0; background: white; }
       .no-print { display: none !important; }
-      #app { max-width: 100%; padding: 0; }
-      .bg-ink-800, .bg-ink-900 { background-color: #1e293b !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .bg-red-600, .bg-green-600, .bg-brand-600 { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .text-white { color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #app { max-width: 100%; padding: 10px 0 0; }
+      .topo { background: white; }
+      .topo-titulo { color: #154c2d; }
+      .topo-texto { color: #50635a; }
+      /* No papel os blocos grandes (.bloco-inteiro) podem fluir; quadros, linhas e títulos não se partem */
+      .nao-quebrar, tr { break-inside: avoid; }
+      h2, .junto { break-after: avoid; }
     }
-    
+
     /* Card hover */
-    .card-hover { transition: box-shadow .2s, transform .15s; }
-    .card-hover:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); transform: translateY(-1px); }
-    
+    .card-hover { transition: box-shadow .2s; }
+    .card-hover:hover { box-shadow: 0 4px 14px rgba(21,76,45,.14); }
+
     /* Radio/Checkbox custom */
-    input[type="radio"]:checked { accent-color: #16a34a; }
-    input[type="checkbox"]:checked { accent-color: #16a34a; }
-    
+    input[type="radio"], input[type="checkbox"] { accent-color: #007d2b; }
+
     /* Tag styles */
     .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
-    .tag-red { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-    .tag-green { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
-    .tag-purple { background: #faf5ff; color: #9333ea; border: 1px solid #e9d5ff; }
-    .tag-gray { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
-    .tag-amber { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+    .tag-red { background: #fff4f3; color: #8f1d22; border: 1px solid #f8c9c4; }
+    .tag-folha { background: #ecfced; color: #006521; border: 1px solid #b2eab7; }
+    .tag-agua { background: #dcf3ef; color: #004c45; border: 1px solid #8dccc2; }
+    .tag-neutra { background: #e7efe9; color: #41524a; border: 1px solid #cfdcd3; }
+    .tag-lima { background: #eaf1d2; color: #3e4600; border: 1px solid #b8c771; }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body class="min-h-screen">
+
+  <!-- ======== HEADER ======== -->
+  <header class="topo">
+    <div class="max-w-4xl mx-auto px-4 py-6 flex items-center gap-4">
+      <img src="data:image/png;base64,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" alt="Logo NUSPEN/RJ" class="topo-logo flex-shrink-0 object-contain bg-white">
+      <div class="flex-1 min-w-0">
+        <h1 class="topo-titulo text-xl md:text-2xl font-bold tracking-tight">NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</h1>
+        <p class="topo-texto text-xs md:text-sm mt-1">100% Gratuita · Uso Offline · Dados não saem do navegador</p>
+      </div>
+    </div>
+    <div class="regua" aria-hidden="true">
+      <span class="bg-lima-200"></span><span class="bg-lima-300"></span><span class="bg-lima-400"></span><span class="bg-musgo-400"></span><span class="bg-folha-400"></span><span class="bg-folha-500"></span><span class="bg-jade-500"></span><span class="bg-agua-500"></span><span class="bg-agua-600"></span><span class="bg-jade-600"></span><span class="bg-folha-700"></span><span class="bg-musgo-700"></span>
+    </div>
+  </header>
+
   <div id="app" class="max-w-4xl mx-auto px-4 py-6">
 
-    <!-- ======== HEADER ======== -->
-    <header class="bg-white border border-ink-200 rounded-2xl p-5 mb-6 flex items-center gap-4 shadow-sm">
-      <img src="data:image/png;base64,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" alt="Logo NUSPEN/RJ" class="w-12 h-12 rounded-xl flex-shrink-0 object-contain">
-      <div class="flex-1">
-        <h1 class="text-xl font-bold text-ink-900 tracking-tight">NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</h1>
-        <p class="text-xs text-ink-400 mt-0.5">100% Gratuita · Uso Offline · Dados não saem do navegador</p>
-      </div>
-    </header>
-
     <!-- Credits -->
-    <p class="text-center text-[11px] text-ink-400 mb-5 leading-relaxed">
-      App criado em 30/12/25 pelo Defensor Público (DPERJ) <strong class="text-ink-500">Carlos Alberto de F. e Silva Jr.</strong><br>
-      Para utilização pelos Defensores Públicos (DPGE/RJ) e pessoal de apoio.
+    <p class="text-center text-[11px] text-ink-500 mb-5 leading-relaxed">
+      App criado em 30/12/25 pelo Defensor Público (DPERJ) <strong class="text-brand-800">Carlos Alberto de F. e Silva Jr.</strong><br>
+      Para utilização pelos Defensores Públicos (DPGE/RJ) e pessoal de apoio.<br>
+      Atualizado em 23/12/26 com o Decreto nº 13.218/2026.
     </p>
 
     <!-- ======== FORM SECTION ======== -->
     <div id="form-section" class="space-y-5">
 
       <!-- Upload PDF -->
-      <div id="upload-area" class="bg-white border-2 border-dashed border-ink-200 rounded-2xl p-8 text-center hover:border-brand-500 hover:bg-brand-50/30 transition-all cursor-pointer group">
+      <div id="upload-area" class="bg-brand-50 border-2 border-dashed border-brand-400 rounded-2xl p-8 text-center hover:border-folha-600 hover:bg-folha-50 transition-all cursor-pointer group">
         <input type="file" id="pdf-input" accept=".pdf" class="hidden">
         <div id="upload-content">
-          <div class="w-14 h-14 rounded-2xl bg-ink-100 group-hover:bg-brand-100 flex items-center justify-center mx-auto mb-3 transition-colors">
-            <svg class="w-7 h-7 text-ink-400 group-hover:text-brand-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <div class="w-14 h-14 rounded-2xl bg-brand-200 group-hover:bg-folha-600 flex items-center justify-center mx-auto mb-3 transition-colors">
+            <svg class="w-7 h-7 text-brand-800 group-hover:text-white transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 00-2.25 2.25v9a2.25 2.25 0 002.25 2.25h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25H15m0-3l-3-3m0 0l-3 3m3-3V15" />
             </svg>
           </div>
-          <p class="text-ink-700 font-semibold mb-1">Carregar PDF do Relatório SEEU</p>
-          <p class="text-ink-400 text-sm">Clique ou arraste o arquivo aqui</p>
+          <p class="text-brand-800 font-semibold mb-1">Carregar PDF do Relatório SEEU</p>
+          <p class="text-brand-700 text-sm">Clique ou arraste o arquivo aqui</p>
         </div>
         <div id="loading-content" class="hidden flex flex-col items-center">
           <div class="loader mb-3"></div>
-          <p class="text-brand-600 font-medium text-sm">Extraindo dados do PDF...</p>
+          <p class="text-folha-700 font-medium text-sm">Extraindo dados do PDF...</p>
         </div>
       </div>
 
       <!-- Messages -->
-      <div id="error-msg" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 text-sm fade-in"></div>
-      <div id="success-msg" class="hidden bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-sm fade-in"></div>
+      <div id="error-msg" class="hidden bg-red-50 border border-red-300 rounded-xl p-4 text-red-700 text-sm fade-in"></div>
+      <div id="success-msg" class="hidden bg-folha-100 border border-folha-300 rounded-xl p-4 text-folha-800 text-sm fade-in"></div>
 
       <!-- Dados do Apenado -->
-      <section class="bg-white border border-ink-200 rounded-2xl overflow-hidden shadow-sm">
-        <div class="bg-ink-50 px-6 py-3 border-b border-ink-200">
-          <h3 class="font-semibold text-ink-800 text-sm tracking-wide uppercase">Dados do Apenado</h3>
+      <section class="bg-white border border-brand-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="bg-brand-800 px-6 py-3">
+          <h3 class="font-semibold text-white text-sm tracking-wide uppercase">Dados do Apenado</h3>
         </div>
         <div class="p-6 space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-ink-500 mb-1.5">Nome</label>
-              <input type="text" id="nome" class="w-full px-4 py-2.5 border border-ink-200 rounded-xl text-sm bg-white transition-all" placeholder="Nome completo">
+              <label for="nome" class="block text-xs font-medium text-brand-700 mb-1.5">Nome</label>
+              <input type="text" id="nome" class="w-full px-4 py-2.5 border border-brand-200 rounded-xl text-sm bg-white transition-all" placeholder="Nome completo">
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-500 mb-1.5">RG</label>
-              <input type="text" id="rg" class="w-full px-4 py-2.5 border border-ink-200 rounded-xl text-sm bg-white transition-all" placeholder="Número do RG">
+              <label for="rg" class="block text-xs font-medium text-brand-700 mb-1.5">RG</label>
+              <input type="text" id="rg" class="w-full px-4 py-2.5 border border-brand-200 rounded-xl text-sm bg-white transition-all" placeholder="Número do RG">
             </div>
           </div>
 
           <!-- Tipo de Benefício -->
           <div>
-            <label class="block text-xs font-medium text-ink-500 mb-2">Tipo de Benefício</label>
+            <label class="block text-xs font-medium text-brand-700 mb-2">Tipo de Benefício</label>
             <div class="flex gap-3">
-              <label class="flex-1 flex items-center gap-3 p-3 border border-ink-200 rounded-xl cursor-pointer hover:bg-ink-50 transition-colors has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+              <label class="flex-1 flex items-center gap-3 p-3 border border-brand-200 rounded-xl cursor-pointer hover:bg-brand-50 transition-colors has-[:checked]:border-folha-600 has-[:checked]:bg-folha-100">
                 <input type="radio" name="tipoBeneficio" value="COMUTACAO" checked class="w-4 h-4" onchange="atualizarTipoBeneficio()">
                 <div>
-                  <span class="text-sm font-semibold text-ink-800">Comutação</span>
-                  <p class="text-[11px] text-ink-400">Art. 11 – Frações fixas</p>
+                  <span class="text-sm font-semibold text-brand-900">Comutação</span>
+                  <p class="text-[11px] text-ink-500">Art. 13 – Frações fixas</p>
                 </div>
               </label>
-              <label class="flex-1 flex items-center gap-3 p-3 border border-ink-200 rounded-xl cursor-pointer hover:bg-ink-50 transition-colors has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+              <label class="flex-1 flex items-center gap-3 p-3 border border-brand-200 rounded-xl cursor-pointer hover:bg-brand-50 transition-colors has-[:checked]:border-folha-600 has-[:checked]:bg-folha-100">
                 <input type="radio" name="tipoBeneficio" value="INDULTO" class="w-4 h-4" onchange="atualizarTipoBeneficio()">
                 <div>
-                  <span class="text-sm font-semibold text-ink-800">Indulto</span>
-                  <p class="text-[11px] text-ink-400">Arts. 2º, 3º e 9º – Frações por faixa</p>
+                  <span class="text-sm font-semibold text-brand-900">Indulto</span>
+                  <p class="text-[11px] text-ink-500">Art. 9º – Frações por faixa</p>
                 </div>
               </label>
             </div>
-            <p id="info-beneficio" class="text-[11px] text-brand-700 mt-2 px-1">
-              Comutação: Requisito de 1/5 (primário) ou 1/4 (reincidente) da pena → Redução de 1/5.
+            <p id="info-beneficio" class="text-[11px] text-folha-700 mt-2 px-1">
+              Comutação (Art. 13): Requisito de 1/5 (primário) ou 1/4 (reincidente) da pena → Redução de 1/5.
             </p>
           </div>
 
           <!-- Decreto + Reincidência -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-ink-500 mb-1.5">Decreto Natalino</label>
-              <select id="decreto" class="w-full px-4 py-2.5 border border-ink-200 rounded-xl text-sm bg-white transition-all cursor-pointer">
-                <option value="ambos" selected>Analisar Decretos 2024 e 2025</option>
+              <label for="decreto" class="block text-xs font-medium text-brand-700 mb-1.5">Decreto Natalino</label>
+              <select id="decreto" class="w-full px-4 py-2.5 border border-brand-200 rounded-xl text-sm bg-white transition-all cursor-pointer">
+                <option value="todos" selected>Analisar Decretos 2024, 2025 e 2026</option>
+                <option value="2026">Decreto nº 13.218/2026 (ref. 25/12/2026)</option>
                 <option value="2025">Decreto nº 12.790/2025 (ref. 25/12/2025)</option>
                 <option value="2024">Decreto nº 12.338/2024 (ref. 25/12/2024)</option>
               </select>
-              <p class="text-[11px] text-ink-400 mt-1 px-1">A data de referência é sempre 25/12 do ano do decreto.</p>
+              <p class="text-[11px] text-ink-500 mt-1 px-1">A data de referência é sempre 25/12 do ano do decreto.</p>
             </div>
-            <div class="flex flex-col justify-end gap-3">
-              <label class="flex items-center gap-2.5 p-3 border border-ink-200 rounded-xl cursor-pointer hover:bg-ink-50 transition-colors">
+            <div>
+              <span class="hidden md:block text-xs font-medium text-brand-700 mb-1.5">Condição</span>
+              <label class="flex items-center gap-2.5 px-4 py-2.5 border border-brand-200 rounded-xl cursor-pointer hover:bg-brand-50 transition-colors has-[:checked]:border-folha-600 has-[:checked]:bg-folha-100">
                 <input type="checkbox" id="reincidente" class="w-4 h-4" onchange="atualizarTipoBeneficio()">
-                <span class="text-sm text-ink-700 font-medium">Reincidente</span>
+                <span class="text-sm text-brand-900 font-medium">Reincidente</span>
               </label>
+              <p class="text-[11px] text-ink-500 mt-1 px-1">Afere-se em 25/12 de cada decreto (art. 14). Se mudou entre os anos, analise um decreto por vez.</p>
             </div>
           </div>
         </div>
       </section>
 
       <!-- Pena Total Imposta -->
-      <section class="bg-white border border-amber-300 rounded-2xl overflow-hidden shadow-sm">
-        <div class="bg-amber-50 px-6 py-3 border-b border-amber-200 flex items-center gap-2">
-          <svg class="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <section class="bg-folha-50 border-2 border-folha-600 rounded-2xl overflow-hidden shadow-sm">
+        <div class="bg-folha-600 px-6 py-3 flex items-center gap-2">
+          <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
           </svg>
-          <h3 class="font-semibold text-amber-800 text-sm tracking-wide uppercase">Pena Total Imposta (SEEU)</h3>
+          <h3 class="font-semibold text-white text-sm tracking-wide uppercase">Pena Total Imposta (SEEU)</h3>
         </div>
         <div class="p-6">
-          <p class="text-xs text-amber-700 mb-4">Este valor é a <strong>fonte de verdade</strong> para o cálculo. Copie exatamente do campo "Pena Total Imposta" do PDF.</p>
+          <p class="text-xs text-folha-800 mb-4">Este valor é a <strong>fonte de verdade</strong> para o cálculo. Copie exatamente do campo "Pena Total Imposta" do PDF.</p>
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="block text-[11px] font-medium text-amber-700 mb-1">Anos</label>
-              <input type="number" id="pena-total-anos" min="0" value="0" class="w-full px-3 py-2.5 border border-amber-200 rounded-xl text-sm bg-white text-center font-semibold">
+              <label for="pena-total-anos" class="block text-[11px] font-medium text-folha-700 mb-1">Anos</label>
+              <input type="number" id="pena-total-anos" min="0" value="0" class="w-full px-3 py-2.5 border border-folha-300 rounded-xl text-sm bg-white text-center font-semibold">
             </div>
             <div>
-              <label class="block text-[11px] font-medium text-amber-700 mb-1">Meses</label>
-              <input type="number" id="pena-total-meses" min="0" value="0" class="w-full px-3 py-2.5 border border-amber-200 rounded-xl text-sm bg-white text-center font-semibold">
+              <label for="pena-total-meses" class="block text-[11px] font-medium text-folha-700 mb-1">Meses</label>
+              <input type="number" id="pena-total-meses" min="0" value="0" class="w-full px-3 py-2.5 border border-folha-300 rounded-xl text-sm bg-white text-center font-semibold">
             </div>
             <div>
-              <label class="block text-[11px] font-medium text-amber-700 mb-1">Dias</label>
-              <input type="number" id="pena-total-dias" min="0" value="0" class="w-full px-3 py-2.5 border border-amber-200 rounded-xl text-sm bg-white text-center font-semibold">
+              <label for="pena-total-dias" class="block text-[11px] font-medium text-folha-700 mb-1">Dias</label>
+              <input type="number" id="pena-total-dias" min="0" value="0" class="w-full px-3 py-2.5 border border-folha-300 rounded-xl text-sm bg-white text-center font-semibold">
             </div>
           </div>
-          <p id="pena-total-info" class="text-[11px] text-amber-500 mt-2 text-center">Equivale a 0 dias</p>
+          <p id="pena-total-info" class="text-[11px] text-folha-700 mt-2 text-center">Equivale a 0 dias (ano de 360 dias)</p>
         </div>
       </section>
 
       <!-- Pena Cumprida -->
-      <section class="bg-white border border-ink-200 rounded-2xl overflow-hidden shadow-sm">
-        <div class="bg-ink-50 px-6 py-3 border-b border-ink-200">
-          <h3 class="font-semibold text-ink-800 text-sm tracking-wide uppercase">Pena Cumprida</h3>
+      <section class="bg-white border border-jade-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="bg-jade-700 px-6 py-3">
+          <h3 class="font-semibold text-white text-sm tracking-wide uppercase">Pena Cumprida</h3>
         </div>
         <div class="p-6 space-y-4">
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="block text-[11px] font-medium text-ink-500 mb-1">Anos</label>
-              <input type="number" id="cumprida-anos" min="0" value="0" class="w-full px-3 py-2.5 border border-ink-200 rounded-xl text-sm bg-white text-center font-semibold">
+              <label for="cumprida-anos" class="block text-[11px] font-medium text-jade-700 mb-1">Anos</label>
+              <input type="number" id="cumprida-anos" min="0" value="0" class="w-full px-3 py-2.5 border border-jade-200 rounded-xl text-sm bg-white text-center font-semibold">
             </div>
             <div>
-              <label class="block text-[11px] font-medium text-ink-500 mb-1">Meses</label>
-              <input type="number" id="cumprida-meses" min="0" value="0" class="w-full px-3 py-2.5 border border-ink-200 rounded-xl text-sm bg-white text-center font-semibold">
+              <label for="cumprida-meses" class="block text-[11px] font-medium text-jade-700 mb-1">Meses</label>
+              <input type="number" id="cumprida-meses" min="0" value="0" class="w-full px-3 py-2.5 border border-jade-200 rounded-xl text-sm bg-white text-center font-semibold">
             </div>
             <div>
-              <label class="block text-[11px] font-medium text-ink-500 mb-1">Dias</label>
-              <input type="number" id="cumprida-dias" min="0" value="0" class="w-full px-3 py-2.5 border border-ink-200 rounded-xl text-sm bg-white text-center font-semibold">
+              <label for="cumprida-dias" class="block text-[11px] font-medium text-jade-700 mb-1">Dias</label>
+              <input type="number" id="cumprida-dias" min="0" value="0" class="w-full px-3 py-2.5 border border-jade-200 rounded-xl text-sm bg-white text-center font-semibold">
             </div>
           </div>
-          <p id="cumprida-info" class="text-[11px] text-ink-400 text-center">Equivale a 0 dias</p>
+          <p id="cumprida-info" class="text-[11px] text-jade-700 text-center">Equivale a 0 dias (ano de 360 dias)</p>
 
           <!-- Data de Geração -->
-          <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <label class="block text-xs font-semibold text-blue-800 mb-2">
+          <div class="bg-jade-50 border border-jade-200 rounded-xl p-4">
+            <label for="data-geracao" class="block text-xs font-semibold text-jade-800 mb-2">
               <span class="inline-flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
                 Data de Geração do Relatório SEEU
               </span>
             </label>
-            <input type="date" id="data-geracao" class="w-full px-4 py-2.5 border border-blue-200 rounded-xl text-sm bg-white">
-            <p class="text-[11px] text-blue-600 mt-2 leading-relaxed">
-              Usada para retroagir a pena cumprida até 25/12 do decreto. Extraída automaticamente do rodapé do PDF.
+            <input type="date" id="data-geracao" class="w-full px-4 py-2.5 border border-jade-200 rounded-xl text-sm bg-white">
+            <p class="text-[11px] text-jade-700 mt-2 leading-relaxed">
+              Leva a pena cumprida até 25/12 de cada decreto: retroage se o relatório é posterior à data e projeta se é anterior. Extraída automaticamente do rodapé do PDF.
             </p>
           </div>
         </div>
       </section>
 
       <!-- Falta Grave -->
-      <section class="bg-white border border-ink-200 rounded-2xl overflow-hidden shadow-sm">
-        <div class="bg-ink-50 px-6 py-3 border-b border-ink-200 flex items-center gap-2">
-          <svg class="w-4 h-4 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <section class="bg-white border border-musgo-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="bg-musgo-700 px-6 py-3 flex items-center gap-2">
+          <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
           </svg>
-          <h3 class="font-semibold text-ink-800 text-sm tracking-wide uppercase">Requisito Comportamental (Art. 6º)</h3>
+          <h3 class="font-semibold text-white text-sm tracking-wide uppercase">Requisito Comportamental (Art. 6º)</h3>
         </div>
         <div class="p-6 space-y-3">
-          <p class="text-xs text-ink-500 leading-relaxed">
+          <p class="text-xs text-ink-600 leading-relaxed">
             O benefício fica condicionado à inexistência de falta grave nos <strong>12 meses anteriores a 25/12</strong> do ano do decreto.
             Falta grave cometida <em>após</em> a publicação do decreto não impede o benefício (Art. 6º, parágrafo único).
           </p>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div class="p-3 border border-ink-200 rounded-xl">
-              <p class="text-[11px] font-semibold text-ink-500 mb-1">DECRETO 2024 — Período sem falta grave:</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="d2024 tom-fundo tom-faixa p-3 border rounded-xl">
+              <p class="tom-texto text-[11px] font-bold mb-1">DECRETO 2024 — Período sem falta grave:</p>
               <p class="text-sm font-semibold text-ink-800">26/12/2023 a 25/12/2024</p>
               <label class="flex items-center gap-2 mt-2">
-                <input type="checkbox" id="falta-grave-2024" class="w-4 h-4">
-                <span class="text-xs text-red-600 font-medium">Houve falta grave neste período</span>
+                <input type="checkbox" id="falta-grave-2024" class="w-4 h-4 flex-shrink-0">
+                <span class="text-xs text-red-700 font-medium">Houve falta grave neste período</span>
               </label>
             </div>
-            <div class="p-3 border border-ink-200 rounded-xl">
-              <p class="text-[11px] font-semibold text-ink-500 mb-1">DECRETO 2025 — Período sem falta grave:</p>
+            <div class="d2025 tom-fundo tom-faixa p-3 border rounded-xl">
+              <p class="tom-texto text-[11px] font-bold mb-1">DECRETO 2025 — Período sem falta grave:</p>
               <p class="text-sm font-semibold text-ink-800">26/12/2024 a 25/12/2025</p>
               <label class="flex items-center gap-2 mt-2">
-                <input type="checkbox" id="falta-grave-2025" class="w-4 h-4">
-                <span class="text-xs text-red-600 font-medium">Houve falta grave neste período</span>
+                <input type="checkbox" id="falta-grave-2025" class="w-4 h-4 flex-shrink-0">
+                <span class="text-xs text-red-700 font-medium">Houve falta grave neste período</span>
+              </label>
+            </div>
+            <div class="d2026 tom-fundo tom-faixa p-3 border rounded-xl">
+              <p class="tom-texto text-[11px] font-bold mb-1">DECRETO 2026 — Período sem falta grave:</p>
+              <p class="text-sm font-semibold text-ink-800">26/12/2025 a 25/12/2026</p>
+              <label class="flex items-center gap-2 mt-2">
+                <input type="checkbox" id="falta-grave-2026" class="w-4 h-4 flex-shrink-0">
+                <span class="text-xs text-red-700 font-medium">Houve falta grave neste período</span>
               </label>
             </div>
           </div>
@@ -286,10 +359,10 @@
       </section>
 
       <!-- Processos -->
-      <section class="bg-white border border-ink-200 rounded-2xl overflow-hidden shadow-sm">
-        <div class="bg-ink-50 px-6 py-3 border-b border-ink-200 flex items-center justify-between">
-          <h3 class="font-semibold text-ink-800 text-sm tracking-wide uppercase">Processos e Delitos</h3>
-          <button type="button" onclick="adicionarProcesso()" class="px-3 py-1.5 text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 rounded-lg hover:bg-brand-100 transition-colors">
+      <section class="bg-white border border-agua-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="bg-agua-700 px-6 py-3 flex items-center justify-between">
+          <h3 class="font-semibold text-white text-sm tracking-wide uppercase">Processos e Delitos</h3>
+          <button type="button" onclick="adicionarProcesso()" class="px-3 py-1.5 text-xs font-semibold text-agua-800 bg-agua-100 rounded-lg hover:bg-white transition-colors">
             + Processo
           </button>
         </div>
@@ -297,7 +370,7 @@
       </section>
 
       <!-- Botão Calcular -->
-      <button type="button" onclick="calcular()" class="w-full px-6 py-4 bg-brand-600 text-white rounded-2xl hover:bg-brand-700 active:bg-brand-800 font-bold text-base tracking-wide transition-all shadow-sm hover:shadow-md">
+      <button type="button" onclick="calcular()" class="w-full px-6 py-4 bg-folha-600 text-white rounded-2xl hover:bg-folha-700 active:bg-folha-800 font-bold text-base tracking-wide transition-all shadow-sm hover:shadow-md">
         Calcular Elegibilidade
       </button>
     </div>
@@ -306,10 +379,10 @@
     <div id="resultado-section" class="hidden fade-in">
       <div id="resultado-content"></div>
       <div class="flex gap-3 mt-6 no-print">
-        <button type="button" onclick="voltar()" class="flex-1 px-4 py-3 border border-ink-200 rounded-xl hover:bg-ink-50 text-sm font-medium text-ink-700 transition-colors">
+        <button type="button" onclick="voltar()" class="flex-1 px-4 py-3 border border-brand-300 bg-white rounded-xl hover:bg-brand-50 text-sm font-medium text-brand-800 transition-colors">
           ← Editar Dados
         </button>
-        <button type="button" onclick="novoCalculo()" class="flex-1 px-4 py-3 bg-ink-800 text-white rounded-xl hover:bg-ink-900 text-sm font-medium transition-colors">
+        <button type="button" onclick="novoCalculo()" class="flex-1 px-4 py-3 bg-brand-800 text-white rounded-xl hover:bg-brand-900 text-sm font-medium transition-colors">
           Novo Cálculo
         </button>
       </div>
@@ -322,15 +395,20 @@
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-    const DIAS_ANO = 365;
+    // Convenção penal: ano de 12 meses de 30 dias (360). Vale para toda soma, subtração e fração de pena.
+    // Tempo entre datas do calendário entra na conta em anos, meses e dias, por intervaloAMD().
     const DIAS_MES = 30;
+    const DIAS_ANO = 12 * DIAS_MES;
 
     // ==========================================
-    // DECRETOS - NÚMERO CORRIGIDO PARA 2024
+    // DECRETOS
+    // Para incluir outro ano: nova linha aqui, nova opção em #decreto, novo cartão
+    // "falta-grave-AAAA" no formulário e nova classe .dAAAA (tom de verde) no <style>.
     // ==========================================
     const DECRETOS = {
-      '2024': { numero: '12.338/2024', dataBase: new Date(2024, 11, 25) },
-      '2025': { numero: '12.790/2025', dataBase: new Date(2025, 11, 25) }
+      '2024': { numero: '12.338/2024', dataBase: new Date(2024, 11, 25), faltaDesde: '26/12/2023' },
+      '2025': { numero: '12.790/2025', dataBase: new Date(2025, 11, 25), faltaDesde: '26/12/2024' },
+      '2026': { numero: '13.218/2026', dataBase: new Date(2026, 11, 25), faltaDesde: '26/12/2025' }
     };
 
     let processos = [];
@@ -360,7 +438,7 @@
       if (t.anos > 0) parts.push(`${t.anos} ano${t.anos>1?'s':''}`);
       if (t.meses > 0) parts.push(`${t.meses} ${t.meses>1?'meses':'mês'}`);
       if (t.dias > 0) parts.push(`${t.dias} dia${t.dias>1?'s':''}`);
-      return parts.length > 0 ? parts.join(', ') : '0 dias';
+      return parts.length > 0 ? listar(parts) : '0 dias';
     }
 
     // Converte data do formato brasileiro "dd/mm/aaaa" para ISO "aaaa-mm-dd" (usado por input type=date)
@@ -380,9 +458,8 @@
     }
 
     // ============================================================
-    // HELPERS DE CONVENÇÃO PENAL (360 d/ano) - uso restrito à trava
-    // autônoma dos 2/3 para evitar mistura com a convenção civil
-    // (365 d/ano) usada em pena_total / pena_cumprida.
+    // HELPERS DA TRAVA AUTÔNOMA DOS 2/3 (convenção penal, 360 d/ano).
+    // O restante do app usa hoje a mesma base (DIAS_ANO = 360).
     // ============================================================
     // Converte dias (gerados em base 360) para {anos, meses, dias} em base 360
     function converterParaTempoPenal(totalDias) {
@@ -402,6 +479,48 @@
       d.setMonth(d.getMonth() + (parseInt(meses)||0));
       d.setDate(d.getDate() + (parseInt(dias)||0));
       return d;
+    }
+
+    // Lê "dd/mm/aaaa" ou "aaaa-mm-dd"; devolve null se não for uma data
+    function lerData(str) {
+      const m = String(str || '').trim().match(/^(\d{1,4})[\/\-](\d{1,2})[\/\-](\d{1,4})$/);
+      if (!m) return null;
+      const [a, b, c] = [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
+      const dt = m[1].length === 4 ? new Date(a, b-1, c) : new Date(c, b-1, a);
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+
+    // Tempo de calendário entre duas datas (de <= ate), em anos, meses e dias
+    function intervaloAMD(de, ate) {
+      let anos = ate.getFullYear() - de.getFullYear();
+      let meses = ate.getMonth() - de.getMonth();
+      let dias = ate.getDate() - de.getDate();
+      if (dias < 0) {
+        const fimMesAnterior = new Date(ate.getFullYear(), ate.getMonth(), 0).getDate();
+        meses--; dias = ate.getDate() + Math.max(0, fimMesAnterior - de.getDate());
+      }
+      if (meses < 0) { anos--; meses += 12; }
+      return { anos, meses, dias };
+    }
+
+    // Crimes criados depois de 25/12/2025: não existiam nas datas-base de 2024 e 2025
+    function vigenciaDoCrime(d) {
+      const t = `${d.artigo||''} ${d.descricao||''} ${d.lei||''}`;
+      if (/15\.?358/.test(t)) return new Date(2026, 2, 25);              // Lei 15.358/2026 (DOU 25/03/2026)
+      if (/121-?b\b|vicaric[ií]dio/i.test(t)) return new Date(2026, 3, 10); // Lei 15.384/2026 (DOU 10/04/2026)
+      return null;
+    }
+
+    // Art. 7º, caput: as penas se somam "até 25 de dezembro" do ano do decreto.
+    // Delito com fato posterior a essa data fica fora da conta daquele decreto.
+    function posteriorAoDecreto(d, dataBase) {
+      const fato = lerData(d.dataFato) || vigenciaDoCrime(d);
+      return !!fato && fato > dataBase;
+    }
+
+    // ['a','b','c'] -> "a, b e c"
+    function listar(itens) {
+      return itens.length < 2 ? itens.join('') : itens.slice(0,-1).join(', ') + ' e ' + itens[itens.length-1];
     }
 
     // Cálculo com precisão em dias (método jurídico - arredondamento em favor do réu)
@@ -446,11 +565,11 @@
       const reincidente = document.getElementById('reincidente').checked;
       const info = document.getElementById('info-beneficio');
       if (tipo === 'COMUTACAO') {
-        info.textContent = `Comutação (Art. 11): Requisito de ${reincidente?'1/4':'1/5'} (${reincidente?'reincidente':'primário'}) da pena → Redução de 1/5.`;
-        info.className = 'text-[11px] text-brand-700 mt-2 px-1';
+        info.textContent = `Comutação (Art. 13): Requisito de ${reincidente?'1/4':'1/5'} (${reincidente?'reincidente':'primário'}) da pena → Redução de 1/5.`;
+        info.className = 'text-[11px] text-folha-700 mt-2 px-1';
       } else {
-        info.textContent = 'Indulto (Arts. 2º, 3º e 9º): Selecione a fração aplicável a cada crime não impeditivo conforme a tabela do decreto.';
-        info.className = 'text-[11px] text-blue-700 mt-2 px-1';
+        info.textContent = 'Indulto (Art. 9º): Selecione a fração aplicável a cada crime não impeditivo conforme a tabela do decreto.';
+        info.className = 'text-[11px] text-agua-700 mt-2 px-1';
       }
       if (typeof renderizarProcessos === 'function') renderizarProcessos();
     }
@@ -479,7 +598,7 @@
       }
 
       // ============================================================
-      // Art. 1º, XVIII dos Decretos 12.338/2024 e 12.790/2025:
+      // Art. 1º, XVIII dos Decretos 12.338/2024, 12.790/2025 e 13.218/2026:
       // "tráfico ilícito de drogas, nos termos do art. 33, caput e §1º,
       //  arts. 34 a 37 e art. 39 da Lei 11.343/06"
       //
@@ -517,6 +636,8 @@
         // Se contém "grupo de extermínio" também é hediondo
         if (/grupo.*exterm[ií]nio/i.test(texto)) return true;
       }
+      // Vicaricídio (art. 121-B CP, Lei 15.384/2026) - Lei 8.072/90, art. 1º, I-C
+      if (/art\.?\s*121-?b\b/i.test(artigo) || /vicaric[ií]dio/i.test(texto)) return true;
       // Lesão corporal seguida de morte / gravíssima hedionda
       if (/art\.?\s*129/i.test(artigo) && /hediondo|40%/i.test(texto)) return true;
       // Roubo - Art. 157 (Lei 8.072/90, com alterações da Lei 13.964/2019)
@@ -567,8 +688,8 @@
       // Art. 16, caput (arma uso RESTRITO) = NAO impeditivo
       // Art. 17 e Art. 18 = HEDIONDOS = IMPEDITIVOS
       // Arts. 12-15 = NAO impeditivos
-      if (/art\\.?\\s*16/i.test(artigo) && /10\\.?826|desarmamento/i.test(texto)) {
-        const temParag2Art16 = /§\\s*2[º°]|uso\\s*proibido/i.test(texto);
+      if (/art\.?\s*16\b/i.test(artigo) && /10\.?826|desarmamento/i.test(texto)) {
+        const temParag2Art16 = /§\s*2[º°]|uso\s*proibido/i.test(texto);
         const temFracaoHediondaArt16 = /40%|50%|hediondo/i.test(texto);
         if (temParag2Art16 || temFracaoHediondaArt16) {
           console.log('Art.16 §2 uso proibido -> IMPEDITIVO');
@@ -577,8 +698,11 @@
         console.log('Art.16 uso restrito -> NAO impeditivo');
         return false;
       }
-      // Comercio ilegal (art.17) e trafico intl. (art.18) -> SEMPRE hediondos
-      if (/art\\.?\\s*(17|18)/i.test(artigo) && /10\\.?826/i.test(texto)) return true;
+      // Comércio ilegal (art. 17) e tráfico internacional (art. 18): hediondos desde a Lei 13.964/2019.
+      // Fato anterior a 23/01/2020 não é hediondo (mesmo corte aplicado ao roubo).
+      if (/art\.?\s*(17|18)\b/i.test(artigo) && /10\.?826/i.test(texto)) {
+        return !(dataFatoObj && dataFatoObj < DATA_PACOTE_ANTICRIME);
+      }
 
       // Art. 1º, II - Tortura (Lei 9.455/97)
       if (/tortura/i.test(texto) || /9\.?455/i.test(texto)) return true;
@@ -592,6 +716,9 @@
       // Art. 1º, IV - Organização criminosa (Lei 12.850/13) e art. 288-A CP
       if (/12\.?850/i.test(texto)) return true;
       if (/art\.?\s*288-?a/i.test(artigo)) return true;
+      // Decreto 13.218/2026: também os arts. 2º e 3º da Lei 15.358/2026 (domínio social estruturado e
+      // seu favorecimento), igualmente hediondos (Lei 8.072/90, art. 1º, parágrafo único, VIII)
+      if (/15\.?358/i.test(texto) && /art\.?\s*[23]\b/i.test(artigo)) return true;
 
       // Art. 1º, V - Terrorismo (Lei 13.260/16)
       if (/13\.?260|terrorismo/i.test(texto)) return true;
@@ -664,7 +791,7 @@
 
     function parsearPDF(textoOriginal) {
       const texto = textoOriginal.replace(/\s+/g, ' ').trim();
-      console.log('=== PARSER V9 (§4º + penas + pena total) ===');
+      console.log('=== PARSER V10 (Decreto 13.218/2026) ===');
       console.log('Texto normalizado:', texto.length, 'chars');
 
       const dados = {
@@ -733,7 +860,8 @@
           : { anos: 0, meses: 0, dias: 0 };
 
         // DELITOS
-        const delitoRegex = /ART\s+(\d+)\s*[-:]?\s*([A-Za-zÀ-ÿ\s:]+?)\s*Artigo\s+da\s+Lei:\s*Lei:\s*(\d+\/\d+)/gi;
+        // O número pode vir com letra: 121-A, 147-A, 217-A, 288-A ("CAPUT" não é letra de artigo)
+        const delitoRegex = /ART\s+(\d+(?:-?[A-Z](?![A-Za-zÀ-ÿ])|\s-\s?[A-Z](?=\s*[-:]))?)\s*[-:]?\s*([A-Za-zÀ-ÿ\s:]+?)\s*Artigo\s+da\s+Lei:\s*Lei:\s*(\d+\/\d+)/gi;
         const delitosTemp = [...secaoProc.matchAll(delitoRegex)];
 
         // Penas - formato SEEU: "Pena Imposta: X ano(s), Y mês(es) e Z dia(s)"
@@ -743,7 +871,7 @@
         const delitos = [];
         for (let j = 0; j < delitosTemp.length; j++) {
           const del = delitosTemp[j];
-          const artigo = 'ART ' + del[1];
+          const artigo = 'ART ' + del[1].replace(/\s*-?\s*([A-Z])$/i, '-$1').toUpperCase();
           const descricao = del[2].trim();
           const lei = del[3];
 
@@ -755,8 +883,9 @@
           // Detecção robusta: buscar padrões de fração hedionda em toda a seção do delito
           // pois no formato SEEU os valores podem estar em linhas separadas dos labels
           const isHediondoPelaFracao = /40%|50%|hediondo\s*primari|2\/5\s*-?\s*hediondo/i.test(fracaoTexto)
-            || /(?:40%|50%)\s*-?\s*Art\.?\s*112/i.test(secaoDelito)
-            || /2\/5\s*-?\s*Hediondo/i.test(secaoDelito);
+            // Art. 112 da LEP: 40/50/60/70% (Lei 13.964/2019), 55% (Lei 14.994/2024), 70/75/80/85% (Lei 15.358/2026)
+            || /(?:40|50|55|60|70|75|80|85)%\s*-?\s*Art\.?\s*112/i.test(secaoDelito)
+            || /[23]\/5\s*-?\s*Hediondo/i.test(secaoDelito);
           const isFracaoComum = /1\/6\s*-?\s*Comum/i.test(fracaoTexto)
             || /1\/6\s*-?\s*Comum/i.test(secaoDelito);
 
@@ -794,13 +923,14 @@
             }
           }
           // Para art. 16 Lei 10.826: enriquecer
-          if (/16/.test(del[1]) && /10\\.?826|desarmamento/i.test(lei)) {
-            const temUsoProibido = /uso\\s*proibido|§\\s*2[º°]/i.test(secaoDelito);
-            const temUsoRestrito = /uso\\s*restrito/i.test(secaoDelito);
+          if (/^16$/.test(del[1]) && /10\.?826|desarmamento/i.test(lei)) {
+            const temUsoProibido = /uso\s*proibido|§\s*2[º°]/i.test(secaoDelito);
+            const temUsoRestrito = /uso\s*restrito/i.test(secaoDelito);
             if (temUsoProibido) {
               descricaoEnriquecida += ' §2º (uso proibido - HEDIONDO)';
-            } else if (temUsoRestrito) {
-              descricaoEnriquecida += ' (uso restrito - NAO hediondo)';
+            } else if (temUsoRestrito && !/uso\s*restrito/i.test(descricaoEnriquecida)) {
+              // sem a palavra "hediondo": o classificador procura por ela
+              descricaoEnriquecida += ' (uso restrito)';
             }
           }
           // Detectar fração 50% (Art.112, VI da LEP) — hediondo primário resultado morte
@@ -867,13 +997,13 @@
         const somaBate = Math.abs(somaDelitos - penaTotalProcAtual) <= 30;
 
         const html = `
-          <div class="rounded-xl border ${proc.isExtinto ? 'bg-ink-50 border-ink-200 opacity-60' : 'bg-white border-ink-200'} overflow-hidden card-hover">
+          <div class="rounded-xl border ${proc.isExtinto ? 'bg-ink-50 border-ink-200 opacity-60' : 'bg-white border-agua-200'} overflow-hidden card-hover">
             <!-- Processo Header -->
-            <div class="px-4 py-3 border-b ${proc.isExtinto ? 'border-ink-200 bg-ink-100' : 'border-ink-100 bg-ink-50'} flex items-center gap-3">
+            <div class="px-4 py-3 border-b ${proc.isExtinto ? 'border-ink-200 bg-ink-100' : 'border-agua-200 bg-agua-50'} flex items-center gap-3">
               <div class="flex-1 flex items-center gap-2 flex-wrap">
-                <span class="text-xs font-bold text-ink-400 uppercase">Proc. ${pIndex+1}</span>
-                ${proc.isExtinto ? '<span class="tag tag-gray">Extinto</span>' : ''}
-                ${proc.isComutada ? '<span class="tag tag-purple">Comutada</span>' : ''}
+                <span class="text-xs font-bold text-agua-800 uppercase">Proc. ${pIndex+1}</span>
+                ${proc.isExtinto ? '<span class="tag tag-neutra">Extinto</span>' : ''}
+                ${proc.isComutada ? '<span class="tag tag-agua">Comutada</span>' : ''}
               </div>
               <div class="flex items-center gap-3">
                 <label class="flex items-center gap-1.5 cursor-pointer">
@@ -889,26 +1019,26 @@
             <div class="p-4 space-y-3">
               <!-- Número do processo -->
               <input type="text" value="${proc.numero||''}" onchange="atualizarProcesso(${pIndex},'numero',this.value)"
-                class="w-full px-3 py-2 border border-ink-200 rounded-lg text-sm" placeholder="Número do processo (ex: 0000000-00.0000.0.00.0000)">
+                class="w-full px-3 py-2 border border-brand-200 rounded-lg text-sm" placeholder="Número do processo (ex: 0000000-00.0000.0.00.0000)">
 
               <!-- Pena Total do Processo -->
-              <div class="p-3 bg-ink-50 rounded-lg border border-ink-100">
+              <div class="p-3 bg-brand-50 rounded-lg border border-brand-100">
                 <div class="flex items-center justify-between mb-2">
                   <span class="text-[11px] font-semibold text-ink-500 uppercase">Pena Total do Processo</span>
-                  <span class="tag ${somaBate ? 'tag-green' : 'tag-amber'}">
+                  <span class="tag ${somaBate ? 'tag-folha' : 'tag-lima'}">
                     ${somaBate ? '✓ Soma OK' : 'Verificar'}
                   </span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
                   <input type="number" min="0" value="${proc.penaTotalProcesso?.anos||0}"
                     onchange="atualizarPenaTotalProcesso(${pIndex},'anos',this.value)"
-                    class="px-2 py-1.5 border border-ink-200 rounded-lg text-sm text-center" placeholder="a">
+                    class="px-2 py-1.5 border border-brand-200 rounded-lg text-sm text-center" placeholder="a">
                   <input type="number" min="0" value="${proc.penaTotalProcesso?.meses||0}"
                     onchange="atualizarPenaTotalProcesso(${pIndex},'meses',this.value)"
-                    class="px-2 py-1.5 border border-ink-200 rounded-lg text-sm text-center" placeholder="m">
+                    class="px-2 py-1.5 border border-brand-200 rounded-lg text-sm text-center" placeholder="m">
                   <input type="number" min="0" value="${proc.penaTotalProcesso?.dias||0}"
                     onchange="atualizarPenaTotalProcesso(${pIndex},'dias',this.value)"
-                    class="px-2 py-1.5 border border-ink-200 rounded-lg text-sm text-center" placeholder="d">
+                    class="px-2 py-1.5 border border-brand-200 rounded-lg text-sm text-center" placeholder="d">
                 </div>
                 <p class="text-[10px] text-ink-400 mt-1.5">Soma delitos: ${fmt(converterParaTempo(somaDelitos))}</p>
               </div>
@@ -917,20 +1047,20 @@
               <div class="space-y-2">
                 <p class="text-[11px] font-semibold text-ink-500 uppercase">Delitos (${proc.delitos.length})</p>
                 ${proc.delitos.map((del, dIndex) => `
-                  <div class="p-3 rounded-lg border-l-[3px] ${del.isImpeditivo ? 'border-l-red-500 bg-red-50/50 border-red-100' : 'border-l-brand-500 bg-brand-50/30 border-brand-100'} border">
+                  <div class="p-3 rounded-lg border-l-[3px] ${del.isImpeditivo ? 'border-l-red-600 bg-red-50/60 border-red-200' : 'border-l-folha-600 bg-folha-50/70 border-folha-200'} border">
                     <div class="grid grid-cols-2 gap-2 mb-2">
                       <input type="text" value="${del.artigo||''}" onchange="atualizarDelito(${pIndex},${dIndex},'artigo',this.value)"
-                        class="px-2.5 py-1.5 border border-ink-200 rounded-lg text-xs" placeholder="Artigo (ex: ART 157)">
+                        class="px-2.5 py-1.5 border border-brand-200 rounded-lg text-xs" placeholder="Artigo (ex: ART 157)">
                       <input type="text" value="${del.descricao||''}" onchange="atualizarDelito(${pIndex},${dIndex},'descricao',this.value)"
-                        class="px-2.5 py-1.5 border border-ink-200 rounded-lg text-xs" placeholder="Descrição">
+                        class="px-2.5 py-1.5 border border-brand-200 rounded-lg text-xs" placeholder="Descrição">
                     </div>
                     <div class="mb-2">
                       <input type="text" value="${del.lei||''}" onchange="atualizarDelito(${pIndex},${dIndex},'lei',this.value)"
-                        class="w-full px-2.5 py-1.5 border border-ink-200 rounded-lg text-xs" placeholder="Lei (ex: 11343/06)">
+                        class="w-full px-2.5 py-1.5 border border-brand-200 rounded-lg text-xs" placeholder="Lei (ex: 11343/06)">
                     </div>
                     <div class="mb-2">
                       <input type="text" value="${del.dataFato||''}" onchange="atualizarDelito(${pIndex},${dIndex},'dataFato',this.value)"
-                        class="w-full px-2.5 py-1.5 border border-ink-200 rounded-lg text-xs" placeholder="Data do Fato (dd/mm/aaaa) — relevante para roubo hediondo">
+                        class="w-full px-2.5 py-1.5 border border-brand-200 rounded-lg text-xs" placeholder="Data do Fato (dd/mm/aaaa) — define em quais decretos a pena entra e a hediondez do roubo">
                     </div>
                     ${del.isImpeditivo ? `
                     <div class="mb-2 p-2.5 rounded-lg border border-red-200 bg-red-50/70">
@@ -948,17 +1078,17 @@
                     <div class="grid grid-cols-3 gap-2 mb-2">
                       <div class="text-center">
                         <input type="number" min="0" value="${del.anos||0}" onchange="atualizarDelito(${pIndex},${dIndex},'anos',this.value)"
-                          class="w-full px-2 py-1.5 border border-ink-200 rounded-lg text-xs text-center">
+                          class="w-full px-2 py-1.5 border border-brand-200 rounded-lg text-xs text-center">
                         <span class="text-[10px] text-ink-400">anos</span>
                       </div>
                       <div class="text-center">
                         <input type="number" min="0" value="${del.meses||0}" onchange="atualizarDelito(${pIndex},${dIndex},'meses',this.value)"
-                          class="w-full px-2 py-1.5 border border-ink-200 rounded-lg text-xs text-center">
+                          class="w-full px-2 py-1.5 border border-brand-200 rounded-lg text-xs text-center">
                         <span class="text-[10px] text-ink-400">meses</span>
                       </div>
                       <div class="text-center">
                         <input type="number" min="0" value="${del.dias||0}" onchange="atualizarDelito(${pIndex},${dIndex},'dias',this.value)"
-                          class="w-full px-2 py-1.5 border border-ink-200 rounded-lg text-xs text-center">
+                          class="w-full px-2 py-1.5 border border-brand-200 rounded-lg text-xs text-center">
                         <span class="text-[10px] text-ink-400">dias</span>
                       </div>
                     </div>
@@ -972,16 +1102,16 @@
                       </label>
                       ${!del.isImpeditivo && getTipoBeneficio() === 'INDULTO' ? `
                         <div class="flex items-center gap-1.5">
-                          <span class="text-[10px] text-blue-700 font-medium">Fração:</span>
+                          <span class="text-[10px] text-agua-700 font-medium">Fração:</span>
                           <select onchange="atualizarDelito(${pIndex},${dIndex},'fracaoIndulto',this.value)"
-                            class="px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-blue-50">
+                            class="px-2 py-1 border border-agua-200 rounded-lg text-[11px] bg-agua-50">
                             <option value="1/5" ${(del.fracaoIndulto||'1/5')==='1/5'?'selected':''}>1/5</option>
                             <option value="1/3" ${del.fracaoIndulto==='1/3'?'selected':''}>1/3</option>
                             <option value="1/2" ${del.fracaoIndulto==='1/2'?'selected':''}>1/2</option>
                           </select>
                         </div>
                       ` : ''}
-                      ${proc.delitos.length > 1 ? `<button type="button" onclick="removerDelito(${pIndex},${dIndex})" class="text-[11px] text-red-400 hover:text-red-600">Remover</button>` : ''}
+                      ${proc.delitos.length > 1 ? `<button type="button" onclick="removerDelito(${pIndex},${dIndex})" class="text-[11px] text-red-600 hover:text-red-800">Remover</button>` : ''}
                     </div>
                   </div>
                 `).join('')}
@@ -1062,14 +1192,14 @@
         document.getElementById('pena-total-meses').value,
         document.getElementById('pena-total-dias').value
       );
-      document.getElementById('pena-total-info').textContent = `Equivale a ${pt} dias`;
+      document.getElementById('pena-total-info').textContent = `Equivale a ${pt} dias (ano de 360 dias)`;
 
       const pc = converterParaDias(
         document.getElementById('cumprida-anos').value,
         document.getElementById('cumprida-meses').value,
         document.getElementById('cumprida-dias').value
       );
-      document.getElementById('cumprida-info').textContent = `Equivale a ${pc} dias`;
+      document.getElementById('cumprida-info').textContent = `Equivale a ${pc} dias (ano de 360 dias)`;
     }
 
     // ==========================================
@@ -1099,9 +1229,11 @@
         }
       });
 
-      // Se nunca registramos a soma original dos processos, registrar agora
+      // Se nunca registramos a soma original dos processos, registrar agora.
+      // Sem PDF e com o total ainda zerado, a soma original é zero: tudo o que for digitado entra no total.
       if (somaProcessosOriginalDias === null) {
-        somaProcessosOriginalDias = somaAtivosDias;
+        const totalZerado = converterParaDias(penaTotalSEEUOriginal.anos, penaTotalSEEUOriginal.meses, penaTotalSEEUOriginal.dias) === 0;
+        somaProcessosOriginalDias = totalZerado ? 0 : somaAtivosDias;
       }
 
       const todosAtivos = processos.every(p => !p.isExtinto);
@@ -1164,10 +1296,18 @@
       const decreto = DECRETOS[decretoKey];
       const dataBaseDecreto = decreto.dataBase;
 
-      // Retroatividade temporal
-      const diferencaMs = dados.dataGeracao.getTime() - dataBaseDecreto.getTime();
-      const diasAposDataBase = Math.floor(diferencaMs / (1000*60*60*24));
-      const diasCumpridosNaDataBase = Math.max(0, dados.diasCumpridosNoRelatorio - diasAposDataBase);
+      // Leva a pena cumprida do relatório até 25/12 do ano do decreto.
+      // Relatório posterior a 25/12: retroage. Relatório anterior: projeta (pressupõe cumprimento contínuo).
+      const projetado = dados.dataGeracao < dataBaseDecreto;
+      const ajusteTempo = projetado
+        ? intervaloAMD(dados.dataGeracao, dataBaseDecreto)
+        : intervaloAMD(dataBaseDecreto, dados.dataGeracao);
+      const ajusteDias = converterParaDias(ajusteTempo.anos, ajusteTempo.meses, ajusteTempo.dias);
+      const diasCorridos = Math.round(Math.abs(dados.dataGeracao - dataBaseDecreto) / (1000*60*60*24));
+      const diasCumpridosNaDataBase = Math.max(0, dados.diasCumpridosNoRelatorio + (projetado ? ajusteDias : -ajusteDias));
+
+      // Todos os delitos com fato posterior a 25/12: não havia pena a indultar ou comutar
+      const semPena = dados.penaTotalDias === 0;
 
       // Falta grave
       const faltaGrave = document.getElementById(`falta-grave-${decretoKey}`).checked;
@@ -1309,7 +1449,7 @@
         processos.forEach(p => {
           if (!p.isExtinto) {
             p.delitos.forEach(d => {
-              if (!d.isImpeditivo) {
+              if (!d.isImpeditivo && !posteriorAoDecreto(d, dataBaseDecreto)) {
                 const fracao = d.fracaoIndulto || '1/5';
                 fracoesUsadas.add(fracao);
                 let num=1, den=5;
@@ -1325,7 +1465,7 @@
         reqNaoImpCalc = {anos:a, meses:m, dias:d, totalDias:totalDiasReq};
         fracaoNaoImpTexto = fracoesUsadas.size===1 ? [...fracoesUsadas][0] : 'variadas';
       } else {
-        // COMUTAÇÃO - Art. 11: usa Pena Comum Base SEEU
+        // COMUTAÇÃO - Art. 13: usa Pena Comum Base SEEU
         const fracaoNaoImp = reincidente ? [1,4] : [1,5];
         fracaoNaoImpTexto = reincidente ? '1/4' : '1/5';
         reqNaoImpCalc = calcularFracao(dados.pcbAnos, dados.pcbMeses, dados.pcbDias, fracaoNaoImp[0], fracaoNaoImp[1]);
@@ -1335,7 +1475,7 @@
       const saldoDias = diasCumpridosNaDataBase - requisitoTotalDias;
       const elegivelTemporal = saldoDias >= 0;
       const travaImpeditivaAutonomaOk = !travaAutonoma.aplicavel || travaAutonoma.cumprida;
-      const elegivelTotal = elegivelTemporal && !faltaGrave && travaImpeditivaAutonomaOk;
+      const elegivelTotal = !semPena && elegivelTemporal && !faltaGrave && travaImpeditivaAutonomaOk;
 
       // Calcular benefício concreto da comutação (1/5 do remanescente da pena em 25/12)
       let beneficioComutacao = null;
@@ -1350,7 +1490,11 @@
 
       return {
         decretoKey, decreto, dataBaseDecreto,
-        diasAposDataBase, diasCumpridosNaDataBase,
+        projetado, ajusteTempo, diasCorridos, diasCumpridosNaDataBase,
+        semPena, delitosFora: dados.delitosFora,
+        penaTotalDias: dados.penaTotalDias,
+        penaImpTempo: { anos: dados.anosImp, meses: dados.mesesImp, dias: dados.diasImp },
+        penaComumTempo: { anos: dados.pcbAnos, meses: dados.pcbMeses, dias: dados.pcbDias },
         faltaGrave,
         reqImpCalc, reqNaoImpCalc, fracaoNaoImpTexto,
         requisitoTotalDias,
@@ -1373,20 +1517,14 @@
       const dataGeracao = new Date(dataGeracaoInput + 'T00:00:00');
 
       const decretoOpcao = document.getElementById('decreto').value;
-      const decretosParaAnalisar = decretoOpcao === 'ambos' ? ['2024','2025'] : [decretoOpcao];
-
-      // Validar: data de geração deve ser >= data-base do decreto mais recente
-      const ultimoDecreto = decretosParaAnalisar[decretosParaAnalisar.length-1];
-      if (dataGeracao < DECRETOS[ultimoDecreto].dataBase) {
-        mostrarErro(`O relatório SEEU (${dataGeracao.toLocaleDateString('pt-BR')}) é anterior à data-base do Decreto ${DECRETOS[ultimoDecreto].numero} (${DECRETOS[ultimoDecreto].dataBase.toLocaleDateString('pt-BR')}). Use um relatório mais recente.`);
-        return;
-      }
+      const decretosParaAnalisar = decretoOpcao === 'todos' ? Object.keys(DECRETOS) : [decretoOpcao];
 
       const penaTotalDias = converterParaDias(
         document.getElementById('pena-total-anos').value,
         document.getElementById('pena-total-meses').value,
         document.getElementById('pena-total-dias').value
       );
+      if (penaTotalDias === 0) { mostrarErro('Informe a pena total imposta (campo "Pena Total Imposta" do relatório SEEU).'); return; }
       const diasCumpridosNoRelatorio = converterParaDias(
         document.getElementById('cumprida-anos').value,
         document.getElementById('cumprida-meses').value,
@@ -1418,15 +1556,9 @@
 
       const diasImpeditivos = converterParaDias(anosImp, mesesImp, diasImp);
       const penaComunBaseSEEUDias = Math.max(0, penaTotalDias - diasImpeditivos);
-      const pcb = converterParaTempo(penaComunBaseSEEUDias);
       
-      // Comutações anteriores: comparar soma de TODOS os processos vs pena SEEU
-      // Se o usuário editou penas, comparar soma atual vs campo SEEU atual (ambos editados)
-      const penaSEEUOrigDias = penaTotalSEEUOriginal ? converterParaDias(penaTotalSEEUOriginal.anos, penaTotalSEEUOriginal.meses, penaTotalSEEUOriginal.dias) : penaTotalDias;
-      const usuarioEditouPenasCalc = somaProcessosOriginalDias !== null && somaPenasOriginaisDias !== somaProcessosOriginalDias;
-      const comutacoesAnterioresDias = usuarioEditouPenasCalc 
-        ? somaPenasOriginaisDias - penaTotalDias  // Quando editou: comparar soma atual vs SEEU atual
-        : somaPenasOriginaisDias - penaSEEUOrigDias; // Sem edição: comparar soma vs SEEU original
+      // Comutações anteriores: soma dos processos ativos menos o total do SEEU, os dois valores exibidos na seção II
+      const comutacoesAnterioresDias = somaPenasAtivasDias - penaTotalDias;
       const temComutacoesAnteriores = comutacoesAnterioresDias > 0;
       const processosComutados = processos.filter(p => !p.isExtinto && p.isComutada);
       const processosExtintos = processos.filter(p => p.isExtinto);
@@ -1464,15 +1596,32 @@
         }
       });
 
-      const dadosBase = {
-        dataGeracao, diasCumpridosNoRelatorio, reincidente, tipoBeneficio,
-        anosImp, mesesImp, diasImp,
-        pcbAnos: pcb.anos, pcbMeses: pcb.meses, pcbDias: pcb.dias,
-        delitosImpeditivos
+      // Dados de cada decreto: só entram os delitos com fato até 25/12 do ano do decreto (art. 7º, caput)
+      const dadosDoDecreto = (k) => {
+        const dataBase = DECRETOS[k].dataBase;
+        const delitosFora = [];
+        let impDias = 0, foraDias = 0, dentroDias = 0;
+        processosAtivos.forEach(p => p.delitos.forEach(d => {
+          const penaDias = converterParaDias(d.anos, d.meses, d.dias);
+          if (posteriorAoDecreto(d, dataBase)) { foraDias += penaDias; delitosFora.push(d); return; }
+          dentroDias += penaDias;
+          if (d.isImpeditivo) impDias += penaDias;
+        }));
+        // Se o total do SEEU não cobre os delitos retirados, vale a soma dos que ficaram
+        const totalDias = Math.max(0, penaTotalDias - foraDias) || dentroDias;
+        const imp = converterParaTempo(impDias);
+        const comum = converterParaTempo(Math.max(0, totalDias - impDias));
+        return {
+          dataGeracao, diasCumpridosNoRelatorio, reincidente, tipoBeneficio,
+          anosImp: imp.anos, mesesImp: imp.meses, diasImp: imp.dias,
+          pcbAnos: comum.anos, pcbMeses: comum.meses, pcbDias: comum.dias,
+          penaTotalDias: totalDias, delitosFora,
+          delitosImpeditivos: delitosImpeditivos.filter(d => !posteriorAoDecreto(d, dataBase))
+        };
       };
 
       // Calcular para cada decreto
-      const resultados = decretosParaAnalisar.map(k => calcularParaDecreto(k, dadosBase));
+      const resultados = decretosParaAnalisar.map(k => calcularParaDecreto(k, dadosDoDecreto(k)));
 
       // Renderizar relatório
       const nome = document.getElementById('nome').value || 'Não informado';
@@ -1487,124 +1636,139 @@
       const comutAntTempo = converterParaTempo(Math.abs(comutacoesAnterioresDias));
 
       const dataAtual = new Date();
+      const nomeBeneficio = tipoBeneficio === 'INDULTO' ? 'Indulto' : 'Comutação';
+      const dataBr = (d) => d.toLocaleDateString('pt-BR');
 
       document.getElementById('resultado-content').innerHTML = `
-        <div id="relatorio-para-impressao" class="bg-white font-sans" style="font-family:'DM Sans',system-ui,sans-serif">
+        <div id="relatorio-para-impressao" class="font-sans" style="font-family:'DM Sans',system-ui,sans-serif">
           <!-- Botões -->
           <div class="flex justify-between mb-4 no-print">
-            <button onclick="window.print()" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 text-sm font-semibold flex items-center gap-2 transition-colors">
+            <button onclick="window.print()" class="px-5 py-2.5 bg-agua-700 text-white rounded-xl hover:bg-agua-800 text-sm font-semibold flex items-center gap-2 transition-colors">
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
               Imprimir
             </button>
-            <button onclick="baixarPDF()" class="px-5 py-2.5 bg-brand-600 text-white rounded-xl hover:bg-brand-700 text-sm font-semibold flex items-center gap-2 transition-colors">
+            <button onclick="baixarPDF()" class="px-5 py-2.5 bg-folha-600 text-white rounded-xl hover:bg-folha-700 text-sm font-semibold flex items-center gap-2 transition-colors">
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
               Baixar PDF
             </button>
           </div>
 
           <!-- Header Relatório -->
-          <div class="bg-ink-800 text-white p-6 rounded-t-2xl">
+          <div class="bg-brand-800 text-white p-6 rounded-t-2xl">
             <h1 class="text-xl font-bold text-center mb-1 tracking-wide font-serif">RELATÓRIO TÉCNICO DE EXECUÇÃO PENAL</h1>
-            <p class="text-center text-ink-300 text-sm">Auditoria de Requisitos de ${tipoBeneficio} — ${decretosParaAnalisar.map(k=>'Decreto nº '+DECRETOS[k].numero).join(' e ')}</p>
+            <p class="text-center text-brand-200 text-sm">Auditoria de Requisitos de ${nomeBeneficio} — ${decretosParaAnalisar.length>1?'Decretos':'Decreto'} nº ${listar(decretosParaAnalisar.map(k=>DECRETOS[k].numero))}</p>
+          </div>
+          <div class="regua">
+            <span class="bg-lima-200"></span><span class="bg-lima-300"></span><span class="bg-lima-400"></span><span class="bg-musgo-400"></span><span class="bg-folha-400"></span><span class="bg-folha-500"></span><span class="bg-jade-500"></span><span class="bg-agua-500"></span><span class="bg-agua-600"></span><span class="bg-jade-600"></span><span class="bg-folha-700"></span><span class="bg-musgo-700"></span>
           </div>
 
           <!-- I. QUALIFICAÇÃO -->
-          <div class="border border-ink-200 border-t-0 p-5">
-            <h2 class="text-lg font-bold text-ink-800 mb-3 font-serif border-b border-ink-200 pb-2">I. Qualificação do Executado</h2>
+          <div class="bg-white border border-brand-200 border-t-0 p-5">
+            <h2 class="text-lg font-bold text-brand-800 mb-3 font-serif border-b border-brand-200 pb-2">I. Qualificação do Executado</h2>
             <div class="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
               <p><span class="text-ink-500">Nome:</span> <strong>${nome}</strong></p>
               ${rg ? `<p><span class="text-ink-500">RG:</span> <strong>${rg}</strong></p>` : ''}
               <p><span class="text-ink-500">Pena Total (SEEU):</span> <strong>${fmt(penaTotalTempo)}</strong></p>
               <p><span class="text-ink-500">Condição:</span> <strong>${reincidente?'Reincidente':'Primário'}</strong></p>
             </div>
-            <div class="mt-3 bg-ink-50 border border-ink-100 rounded-lg p-3 text-xs text-ink-600">
+            <div class="mt-3 bg-brand-50 border border-brand-200 rounded-lg p-3 text-xs text-ink-600">
               <strong>Metodologia:</strong> Relatório SEEU gerado em ${dataGeracao.toLocaleDateString('pt-BR')} (pena cumprida: ${fmt(cumpridoRelatorioTempo)}).
-              Retroatividade aplicada para cada data de referência conforme o decreto analisado.
+              Pena cumprida levada a 25/12 de cada decreto em anos, meses e dias de calendário: retroage se o relatório é posterior à data e projeta se é anterior.
+              Penas e frações contadas em ano de 360 dias e mês de 30.
             </div>
           </div>
 
           <!-- II. SÍNTESE DA PENA -->
-          <div class="border border-ink-200 border-t-0 p-5">
-            <h2 class="text-lg font-bold text-ink-800 mb-3 font-serif border-b border-ink-200 pb-2">II. Síntese da Pena</h2>
+          <div class="bg-white border border-brand-200 border-t-0 p-5">
+            <h2 class="text-lg font-bold text-brand-800 mb-3 font-serif border-b border-brand-200 pb-2">II. Síntese da Pena</h2>
             <div class="grid grid-cols-3 gap-4 text-sm">
-              <div class="bg-ink-50 rounded-lg p-3 text-center">
-                <p class="text-[11px] text-ink-400 font-medium uppercase mb-1">Soma Originais</p>
+              <div class="bg-agua-50 border border-agua-200 rounded-lg p-3 text-center">
+                <p class="text-[11px] text-agua-700 font-medium uppercase mb-1">Soma Originais</p>
                 <p class="font-bold text-ink-800">${fmt(somaPenasAtivasTempo)}</p>
               </div>
-              <div class="bg-ink-50 rounded-lg p-3 text-center">
-                <p class="text-[11px] text-ink-400 font-medium uppercase mb-1">Total SEEU</p>
+              <div class="bg-jade-50 border border-jade-200 rounded-lg p-3 text-center">
+                <p class="text-[11px] text-jade-700 font-medium uppercase mb-1">Total SEEU</p>
                 <p class="font-bold text-ink-800">${fmt(penaTotalTempo)}</p>
               </div>
-              <div class="rounded-lg p-3 text-center ${temComutacoesAnteriores?'bg-green-50':'bg-ink-50'}">
-                <p class="text-[11px] ${temComutacoesAnteriores?'text-green-600':'text-ink-400'} font-medium uppercase mb-1">Ajuste</p>
-                <p class="font-bold ${temComutacoesAnteriores?'text-green-700':'text-ink-600'}">
+              <div class="rounded-lg border p-3 text-center ${temComutacoesAnteriores?'bg-folha-50 border-folha-200':'bg-musgo-50 border-musgo-200'}">
+                <p class="text-[11px] ${temComutacoesAnteriores?'text-folha-700':'text-musgo-700'} font-medium uppercase mb-1">Ajuste</p>
+                <p class="font-bold ${temComutacoesAnteriores?'text-folha-700':'text-ink-600'}">
                   ${temComutacoesAnteriores ? `−${fmt(comutAntTempo)}` : comutacoesAnterioresDias===0 ? 'Sem divergência' : `+${fmt(comutAntTempo)} (Verificar)`}
                 </p>
               </div>
             </div>
-            ${temComutacoesAnteriores ? `<div class="mt-3 bg-green-50 border-l-4 border-green-400 p-3 text-xs text-green-800">
+            ${temComutacoesAnteriores ? `<div class="mt-3 bg-folha-50 border-l-4 border-folha-400 p-3 text-xs text-folha-800">
               <strong>Nota:</strong> Divergência decorrente de comutações de decretos anteriores já homologadas.
               ${processosComutados.length>0?`<br>Processos com comutação anterior: ${processosComutados.map(p=>p.numero).join(', ')}.`:''}
             </div>` : ''}
-            ${processosExtintos.length>0?`<p class="text-xs text-ink-400 mt-2 italic">Processo${processosExtintos.length>1?'s':''} extinto${processosExtintos.length>1?'s':''} (${processosExtintos.map(p=>p.numero).join(', ')}) corretamente excluído${processosExtintos.length>1?'s':''}.</p>`:''}
+            ${processosExtintos.length>0?`<p class="text-xs text-ink-400 mt-2 italic">Processo${processosExtintos.length>1?'s':''} extinto${processosExtintos.length>1?'s':''} (${processosExtintos.map(p=>p.numero).join(', ')}) ${comutacoesAnterioresDias<0?'fora da soma. O total do SEEU é maior que ela: confira se ele ainda inclui a pena extinta':`corretamente excluído${processosExtintos.length>1?'s':''}`}.</p>`:''}
           </div>
 
           <!-- III. TRIAGEM DE CRIMES -->
-          <div class="border border-ink-200 border-t-0 p-5">
-            <h2 class="text-lg font-bold text-ink-800 mb-3 font-serif border-b border-ink-200 pb-2">III. Triagem de Crimes</h2>
+          <div class="bg-white border border-brand-200 border-t-0 p-5">
+            <h2 class="text-lg font-bold text-brand-800 mb-3 font-serif border-b border-brand-200 pb-2">III. Triagem de Crimes</h2>
             ${processosAtivos.map(p => {
               const temImp = p.delitos.some(d=>d.isImpeditivo);
               const soma = p.delitos.reduce((a,d)=>a+converterParaDias(d.anos,d.meses,d.dias),0);
               const somaTempo = converterParaTempo(soma);
-              return `<div class="bg-ink-50 rounded-lg p-3 mb-2 text-sm">
+              return `<div class="nao-quebrar bg-brand-50 border border-brand-100 rounded-lg p-3 mb-2 text-sm">
                 <div class="flex justify-between items-center mb-1">
                   <div class="flex items-center gap-2">
                     <strong class="text-ink-800">Proc: ${p.numero}</strong>
-                    ${p.isComutada?'<span class="tag tag-purple">Comutada</span>':''}
+                    ${p.isComutada?'<span class="tag tag-agua">Comutada</span>':''}
                   </div>
-                  <span class="tag ${temImp?'tag-red':'tag-green'}">${temImp?'Impeditivo':'Comum'}</span>
+                  <span class="tag ${temImp?'tag-red':'tag-folha'}">${temImp?'Impeditivo':'Comum'}</span>
                 </div>
-                ${p.delitos.map(d=>`<p class="text-xs text-ink-600 ml-2">• ${d.artigo} ${d.descricao}${d.lei?' (Lei '+d.lei+')':''}${d.dataFato?' [Fato: '+d.dataFato+']':''} — ${d.anos}a ${d.meses}m ${d.dias}d — <span class="${d.isImpeditivo?'text-red-600':'text-green-600'} font-medium">${d.isImpeditivo?'Impeditivo':'Comum'}</span></p>`).join('')}
+                ${p.delitos.map(d=>`<p class="text-xs text-ink-600 ml-2">• ${d.artigo} ${d.descricao}${d.lei?' (Lei '+d.lei+')':''}${d.dataFato?' [Fato: '+d.dataFato+']':''} — ${d.anos}a ${d.meses}m ${d.dias}d — <span class="${d.isImpeditivo?'text-red-600':'text-folha-600'} font-medium">${d.isImpeditivo?'Impeditivo':'Comum'}</span></p>`).join('')}
                 <p class="text-xs text-ink-400 mt-1">Pena ativa: <strong>${fmt(somaTempo)}</strong></p>
               </div>`;
             }).join('')}
             <div class="grid grid-cols-2 gap-3 mt-3 text-sm">
-              <div class="bg-red-50 rounded-lg p-3 text-center">
-                <p class="text-[11px] text-red-500 font-medium uppercase mb-1">Total Impeditiva</p>
+              <div class="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
+                <p class="text-[11px] text-red-700 font-medium uppercase mb-1">Total Impeditiva</p>
                 <p class="font-bold text-red-700">${fmt(penaImpTempo)}</p>
               </div>
-              <div class="bg-green-50 rounded-lg p-3 text-center">
-                <p class="text-[11px] text-green-500 font-medium uppercase mb-1">Pena Comum Base (SEEU)</p>
-                <p class="font-bold text-green-700">${fmt(penaComunBaseTempo)}</p>
+              <div class="bg-folha-50 border border-folha-200 rounded-lg p-3 text-center">
+                <p class="text-[11px] text-folha-700 font-medium uppercase mb-1">Pena Comum Base (SEEU)</p>
+                <p class="font-bold text-folha-700">${fmt(penaComunBaseTempo)}</p>
               </div>
             </div>
           </div>
 
           <!-- IV. MEMÓRIA DE CÁLCULO POR DECRETO -->
           ${resultados.map((r,idx) => `
-          <div class="border border-ink-200 border-t-0 p-5">
-            <h2 class="text-lg font-bold text-ink-800 mb-3 font-serif border-b border-ink-200 pb-2">
-              IV${decretosParaAnalisar.length>1?(idx===0?'a':'b'):''}.  Memória de Cálculo — Decreto nº ${r.decreto.numero}
+          <div class="bloco-inteiro d${r.decretoKey} tom-faixa bg-white border border-brand-200 border-t-0 p-5">
+            <h2 class="tom-texto text-lg font-bold mb-3 font-serif border-b border-brand-200 pb-2">
+              IV${decretosParaAnalisar.length>1?'abcdefgh'[idx]:''}. Memória de Cálculo — Decreto nº ${r.decreto.numero}
             </h2>
-            <p class="text-xs text-ink-500 mb-3">Data de referência: <strong>${r.dataBaseDecreto.toLocaleDateString('pt-BR')}</strong> · Retroatividade: −${r.diasAposDataBase} dia${r.diasAposDataBase!==1?'s':''} · Pena cumprida em ${r.dataBaseDecreto.toLocaleDateString('pt-BR')}: <strong>${fmt(r.cumpridoDataBaseTempo)}</strong></p>
+            <p class="junto text-xs text-ink-500 mb-3">Data de referência: <strong>${dataBr(r.dataBaseDecreto)}</strong> · ${r.projetado?'Projeção: +':'Retroatividade: −'}${fmt(r.ajusteTempo)} (${r.diasCorridos} dia${r.diasCorridos!==1?'s':''}) · Pena cumprida em ${dataBr(r.dataBaseDecreto)}${r.projetado?' (projetada)':''}: <strong>${fmt(r.cumpridoDataBaseTempo)}</strong></p>
 
-            ${diasImpeditivos > 0 ? `<div class="bg-red-50 border border-red-100 rounded-lg p-3 mb-3 text-sm">
+            ${r.delitosFora.length > 0 ? `<div class="nao-quebrar bg-lima-50 border border-lima-300 rounded-lg p-3 mb-3 text-sm">
+              <p class="text-xs font-semibold text-lima-800 uppercase mb-1">Fora da soma deste decreto (Art. 7º, caput)</p>
+              <p class="text-xs text-ink-600 mb-1">As penas se somam até ${dataBr(r.dataBaseDecreto)}. ${r.delitosFora.length>1?'Estes delitos são posteriores':'Este delito é posterior'} à data de referência:</p>
+              ${r.delitosFora.map(d=>`<p class="text-xs text-ink-700 ml-2">• ${d.artigo} ${d.descricao}${d.lei?' (Lei '+d.lei+')':''} — ${d.dataFato?'fato em '+d.dataFato:'crime criado por lei posterior'} — ${fmt({anos:d.anos,meses:d.meses,dias:d.dias})}</p>`).join('')}
+              <p class="text-xs text-ink-600 mt-1">Pena total considerada neste decreto: <strong>${fmt(converterParaTempo(r.penaTotalDias))}</strong></p>
+            </div>` : ''}
+
+            ${r.semPena ? `<p class="text-sm text-ink-700">Não havia pena a indultar ou comutar em ${dataBr(r.dataBaseDecreto)}.</p>` : `
+            ${r.reqImpCalc.totalDias > 0 ? `<div class="nao-quebrar bg-red-50 border border-red-200 rounded-lg p-3 mb-3 text-sm">
               <p class="text-xs font-semibold text-red-700 uppercase mb-1">Trava Impeditiva (Art. 7º, par. único)</p>
-              <p>${fmt(penaImpTempo)} × 2/3 = <strong>${fmt({anos:r.reqImpCalc.anos,meses:r.reqImpCalc.meses,dias:r.reqImpCalc.dias})}</strong></p>
+              <p>${fmt(r.penaImpTempo)} × 2/3 = <strong>${fmt({anos:r.reqImpCalc.anos,meses:r.reqImpCalc.meses,dias:r.reqImpCalc.dias})}</strong></p>
             </div>` : ''}
 
             ${r.travaAutonoma && r.travaAutonoma.aplicavel ? `
-            <div class="bg-amber-50 border ${r.travaImpeditivaAutonomaOk?'border-amber-200':'border-red-300'} rounded-lg p-3 mb-3 text-sm">
-              <p class="text-xs font-semibold ${r.travaImpeditivaAutonomaOk?'text-amber-800':'text-red-700'} uppercase mb-2">
+            <div class="nao-quebrar bg-lima-50 border ${r.travaImpeditivaAutonomaOk?'border-lima-200':'border-red-300'} rounded-lg p-3 mb-3 text-sm">
+              <p class="text-xs font-semibold ${r.travaImpeditivaAutonomaOk?'text-lima-800':'text-red-700'} uppercase mb-2">
                 Aferição Autônoma da Trava de 2/3 — Regra de Cumulação
                 <span class="font-normal normal-case text-[10px] text-ink-500 block mt-0.5">STJ HC 890.929 · STF RHC 1.043.692 · TJSP Reg. 2026.0000162326</span>
               </p>
               <p class="text-[11px] text-ink-600 mb-2 leading-snug">
                 Os 2/3 de cada impeditivo são calculados, mas o tempo cumprido entre o início de um impeditivo e o início do próximo abate parcialmente os 2/3 do anterior. O saldo restante é somado aos 2/3 do impeditivo mais recente e deve ser cumprido a partir do início deste último, até 25/12/${r.decretoKey}.
               </p>
-              <table class="w-full text-[11px]">
+              <div class="overflow-x-auto">
+              <table class="w-full min-w-[500px] text-[11px]">
                 <thead>
-                  <tr class="border-b border-amber-200 text-ink-600">
+                  <tr class="border-b border-lima-200 text-ink-600">
                     <th class="text-left py-1 font-semibold">#</th>
                     <th class="text-left py-1 font-semibold">Delito Impeditivo</th>
                     <th class="text-left py-1 font-semibold">Início Cumpr.</th>
@@ -1616,32 +1780,33 @@
                 </thead>
                 <tbody>
                   ${r.travaAutonoma.detalhes.map((det, idx) => `
-                    <tr class="border-b border-amber-100/60 ${det.ehUltimo?'bg-amber-100/40':''}">
-                      <td class="py-1 pr-2 font-semibold text-ink-500">${idx+1}${det.ehUltimo?'<span class="text-[9px] text-amber-700 ml-1">(marco)</span>':''}</td>
+                    <tr class="border-b border-lima-100/60 ${det.ehUltimo?'bg-lima-100/40':''}">
+                      <td class="py-1 pr-2 font-semibold text-ink-500">${idx+1}${det.ehUltimo?'<span class="text-[9px] text-lima-700 ml-1">(marco)</span>':''}</td>
                       <td class="py-1 pr-2">${det.delito}</td>
                       <td class="py-1 pr-2">${det.dataInicio}</td>
                       <td class="py-1 pr-2">${fmt(det.penaDelito)}</td>
                       <td class="py-1 pr-2">${det.erro ? '—' : fmt({anos:det.requisitoDelito.anos,meses:det.requisitoDelito.meses,dias:det.requisitoDelito.dias})}</td>
-                      <td class="py-1 pr-2">${det.erro ? '—' : (det.ehUltimo ? '—' : fmt(det.periodoAteProximo))}</td>
-                      <td class="py-1 pr-2 font-semibold ${det.erro?'text-red-600':((det.saldoTempo && det.saldoTempo.anos===0 && det.saldoTempo.meses===0 && det.saldoTempo.dias===0)?'text-green-700':'text-amber-800')}">
-                        ${det.erro ? '⚠️ sem data' : fmt(det.saldoTempo)}
+                      <td class="py-1 pr-2">${det.periodoAteProximo ? fmt(det.periodoAteProximo) : '—'}</td>
+                      <td class="py-1 pr-2 font-semibold ${det.erro?'text-red-600':((det.saldoTempo && det.saldoTempo.anos===0 && det.saldoTempo.meses===0 && det.saldoTempo.dias===0)?'text-folha-700':'text-lima-800')}">
+                        ${det.erro ? '⚠️ sem data' : (det.saldoTempo ? fmt(det.saldoTempo) : '—')}
                       </td>
                     </tr>
                   `).join('')}
                 </tbody>
               </table>
+              </div>
 
               ${r.travaAutonoma.faltaDataInicio ? `
                 <p class="text-xs text-red-700 mt-2 font-medium">⚠️ Preencha a "Data início cumprimento" em todos os delitos impeditivos para completar a aferição.</p>
               ` : `
-                <div class="mt-3 pt-3 border-t border-amber-200 grid grid-cols-4 gap-3 text-[11px]">
+                <div class="mt-3 pt-3 border-t border-lima-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px]">
                   <div>
                     <p class="text-[9px] uppercase text-ink-500 font-semibold">Marco Final (Dₙ)</p>
                     <p class="text-sm font-bold text-ink-800">${r.travaAutonoma.marcoFinalStr}</p>
                   </div>
                   <div>
                     <p class="text-[9px] uppercase text-ink-500 font-semibold">Requisito Cumulado (Σ saldos)</p>
-                    <p class="text-sm font-bold text-amber-800">${fmt(r.travaAutonoma.requisitoCumuladoTempo)}</p>
+                    <p class="text-sm font-bold text-lima-800">${fmt(r.travaAutonoma.requisitoCumuladoTempo)}</p>
                   </div>
                   <div>
                     <p class="text-[9px] uppercase text-ink-500 font-semibold">Data-Alvo (marco + req.)</p>
@@ -1649,7 +1814,7 @@
                   </div>
                   <div>
                     <p class="text-[9px] uppercase text-ink-500 font-semibold">Trava em 25/12/${r.decretoKey}</p>
-                    <p class="text-sm font-bold ${r.travaImpeditivaAutonomaOk?'text-green-700':'text-red-700'}">${r.travaImpeditivaAutonomaOk?'✅ Cumprida':'❌ Não cumprida'}</p>
+                    <p class="text-sm font-bold ${r.travaImpeditivaAutonomaOk?'text-folha-700':'text-red-700'}">${r.travaImpeditivaAutonomaOk?'✅ Cumprida':'❌ Não cumprida'}</p>
                   </div>
                 </div>
                 <p class="text-[10px] text-ink-500 mt-2 leading-tight">
@@ -1659,73 +1824,84 @@
             </div>
             ` : ''}
 
-            ${penaComunBaseSEEUDias > 0 ? `<div class="bg-green-50 border border-green-100 rounded-lg p-3 mb-3 text-sm">
-              <p class="text-xs font-semibold text-green-700 uppercase mb-1">Carga Comum (${reincidente?'Reincidente':'Primário'})</p>
-              <p>Pena Comum Base: <strong>${fmt(penaComunBaseTempo)}</strong></p>
-              <p>Fração de ${tipoBeneficio} (${r.fracaoNaoImpTexto}): <strong>${fmt({anos:r.reqNaoImpCalc.anos,meses:r.reqNaoImpCalc.meses,dias:r.reqNaoImpCalc.dias})}</strong></p>
+            ${converterParaDias(r.penaComumTempo.anos, r.penaComumTempo.meses, r.penaComumTempo.dias) > 0 ? `<div class="nao-quebrar bg-folha-50 border border-folha-200 rounded-lg p-3 mb-3 text-sm">
+              <p class="text-xs font-semibold text-folha-700 uppercase mb-1">Carga Comum (${reincidente?'Reincidente':'Primário'})</p>
+              <p>Pena Comum Base: <strong>${fmt(r.penaComumTempo)}</strong></p>
+              <p>Fração de ${nomeBeneficio} (${r.fracaoNaoImpTexto}): <strong>${fmt({anos:r.reqNaoImpCalc.anos,meses:r.reqNaoImpCalc.meses,dias:r.reqNaoImpCalc.dias})}</strong></p>
             </div>` : ''}
 
-            <div class="bg-ink-100 rounded-lg p-4 text-sm">
+            <div class="nao-quebrar tom-fundo border rounded-lg p-4 text-sm">
               <div class="grid grid-cols-2 gap-4">
                 <div>
-                  <p class="text-[11px] text-ink-400 font-medium uppercase">Requisito Necessário</p>
-                  <p class="text-lg font-bold text-ink-800">${fmt(r.requisitoTotalTempo)}</p>
+                  <p class="tom-texto text-[11px] font-medium uppercase">Requisito Necessário</p>
+                  <p class="text-lg font-bold text-ink-900">${fmt(r.requisitoTotalTempo)}</p>
                 </div>
                 <div>
-                  <p class="text-[11px] text-ink-400 font-medium uppercase">Pena Cumprida (${r.dataBaseDecreto.toLocaleDateString('pt-BR').substring(0,5)})</p>
-                  <p class="text-lg font-bold text-ink-800">${fmt(r.cumpridoDataBaseTempo)}</p>
+                  <p class="tom-texto text-[11px] font-medium uppercase">Pena Cumprida em ${dataBr(r.dataBaseDecreto)}${r.projetado?' (projetada)':''}</p>
+                  <p class="text-lg font-bold text-ink-900">${fmt(r.cumpridoDataBaseTempo)}</p>
                 </div>
               </div>
             </div>
+            `}
           </div>
           `).join('')}
 
           <!-- V. CONCLUSÃO -->
-          <div class="border border-ink-200 border-t-0 p-5 rounded-b-2xl">
-            <h2 class="text-lg font-bold text-ink-800 mb-4 font-serif border-b border-ink-200 pb-2">V. Conclusão da Auditoria</h2>
-
-            ${resultados.map(r => `
-              <div class="mb-4 p-4 rounded-xl border-2 ${r.elegivelTotal?'border-green-300 bg-green-50':'border-red-200 bg-red-50'}">
-                <div class="flex items-center justify-between mb-3">
-                  <h3 class="font-bold text-ink-800">Decreto nº ${r.decreto.numero}</h3>
-                  <span class="px-3 py-1.5 rounded-lg text-sm font-bold ${r.elegivelTotal?'bg-green-600 text-white':'bg-red-600 text-white'}">
-                    ${r.elegivelTotal ? '✅ ELEGÍVEL' : '❌ INELEGÍVEL'}
+          <div class="bg-white border border-brand-200 border-t-0 p-5 rounded-b-2xl">
+            ${resultados.map((r,idx) => `
+              <div class="bloco-inteiro">
+              ${idx===0?'<h2 class="text-lg font-bold text-brand-800 mb-4 font-serif border-b border-brand-200 pb-2">V. Conclusão da Auditoria</h2>':''}
+              <div class="d${r.decretoKey} tom-faixa mb-4 p-4 rounded-xl border ${r.semPena?'border-ink-200 bg-ink-50':r.elegivelTotal?'border-folha-300 bg-folha-50':'border-red-200 bg-white'}">
+                <div class="junto flex items-center justify-between mb-3">
+                  <h3 class="tom-texto font-bold">Decreto nº ${r.decreto.numero}</h3>
+                  <span class="px-3 py-1.5 rounded-lg text-sm font-bold text-white ${r.semPena?'bg-ink-500':r.elegivelTotal?'bg-folha-600':'bg-red-700'}">
+                    ${r.semPena ? 'NÃO SE APLICA' : r.elegivelTotal ? '✅ ELEGÍVEL' : '❌ INELEGÍVEL'}
                   </span>
                 </div>
-                <table class="w-full text-sm">
-                  <tr class="border-b ${r.elegivelTotal?'border-green-200':'border-red-200'}">
+                ${r.semPena ? '' : `<table class="w-full text-sm">
+                  <colgroup><col style="width:49%"><col style="width:23%"><col></colgroup>
+                  <tr class="border-b ${r.elegivelTotal?'border-folha-200':'border-red-200'}">
                     <td class="py-1.5 text-ink-600">Requisito Objetivo (Temporal)</td>
-                    <td class="py-1.5 font-bold ${r.elegivelTemporal?'text-green-700':'text-red-700'}">${r.elegivelTemporal?'✅ Atingido':'❌ Não atingido'}</td>
+                    <td class="py-1.5 font-bold ${r.elegivelTemporal?'text-folha-700':'text-red-700'}">${r.elegivelTemporal?'✅ Atingido':'❌ Não atingido'}</td>
                     <td class="py-1.5 text-xs text-ink-500">${r.elegivelTemporal?'Superado em +':'Faltam '}${fmtLongo(r.saldoTempo)}</td>
                   </tr>
                   ${r.travaAutonoma && r.travaAutonoma.aplicavel ? `
-                  <tr class="border-b ${r.elegivelTotal?'border-green-200':'border-red-200'}">
+                  <tr class="border-b ${r.elegivelTotal?'border-folha-200':'border-red-200'}">
                     <td class="py-1.5 text-ink-600">Trava Autônoma dos 2/3 (desde início do impeditivo)</td>
-                    <td class="py-1.5 font-bold ${r.travaImpeditivaAutonomaOk?'text-green-700':'text-red-700'}">${r.travaImpeditivaAutonomaOk?'✅ Cumprida':(r.travaAutonoma.faltaDataInicio?'⚠️ Dado faltante':'❌ Não cumprida')}</td>
+                    <td class="py-1.5 font-bold ${r.travaImpeditivaAutonomaOk?'text-folha-700':'text-red-700'}">${r.travaImpeditivaAutonomaOk?'✅ Cumprida':(r.travaAutonoma.faltaDataInicio?'⚠️ Dado faltante':'❌ Não cumprida')}</td>
                     <td class="py-1.5 text-xs text-ink-500">Aferição por delito impeditivo</td>
                   </tr>
                   ` : ''}
-                  <tr class="border-b ${r.elegivelTotal?'border-green-200':'border-red-200'}">
+                  <tr class="border-b ${r.elegivelTotal?'border-folha-200':'border-red-200'}">
                     <td class="py-1.5 text-ink-600">Requisito Subjetivo (Faltas)</td>
-                    <td class="py-1.5 font-bold ${r.faltaGrave?'text-red-700':'text-green-700'}">${r.faltaGrave?'❌ Falta grave registrada':'✅ Sem falta grave'}</td>
-                    <td class="py-1.5 text-xs text-ink-500">Período: ${r.decretoKey==='2024'?'26/12/2023':'26/12/2024'} a 25/12/${r.decretoKey}</td>
+                    <td class="py-1.5 font-bold ${r.faltaGrave?'text-red-700':'text-folha-700'}">${r.faltaGrave?'❌ Falta grave registrada':'✅ Sem falta grave'}</td>
+                    <td class="py-1.5 text-xs text-ink-500">Período: ${r.decreto.faltaDesde} a ${dataBr(r.dataBaseDecreto)}</td>
                   </tr>
-                </table>
+                </table>`}
 
-                ${r.elegivelTotal && tipoBeneficio==='COMUTACAO' && r.beneficioComutacao ? `
-                  <div class="mt-3 bg-white rounded-lg border border-green-200 p-3">
-                    <p class="text-xs font-semibold text-green-800 uppercase mb-1">Benefício Concreto — Comutação de 1/5</p>
-                    <p class="text-sm text-ink-700">Redução de <strong class="text-green-700">${fmt({anos:r.beneficioComutacao.anos,meses:r.beneficioComutacao.meses,dias:r.beneficioComutacao.dias})}</strong> sobre o remanescente de pena em ${r.dataBaseDecreto.toLocaleDateString('pt-BR')}: <strong>${fmt(converterParaTempo(r.remanescente25DezDias))}</strong>.</p>
-                    <p class="text-sm text-ink-700 mt-1">Nova pena estimada: <strong>${fmt(converterParaTempo(penaTotalDias - r.beneficioComutacao.totalDias))}</strong></p>
+                ${r.projetado && !r.semPena ? `
+                  <div class="nao-quebrar mt-3 bg-lima-50 rounded-lg border border-lima-300 p-3">
+                    <p class="text-xs font-semibold text-lima-800 uppercase mb-1">Resultado projetado</p>
+                    <p class="text-sm text-ink-700">O relatório do SEEU é de ${dataBr(dataGeracao)}, anterior a ${dataBr(r.dataBaseDecreto)}. A conta soma ${fmtLongo(r.ajusteTempo)} à pena cumprida e pressupõe cumprimento contínuo até lá. Confirme com relatório emitido a partir de ${dataBr(r.dataBaseDecreto)}.</p>
                   </div>
                 ` : ''}
 
-                <div class="mt-3 bg-white rounded-lg border ${r.elegivelTotal?'border-green-200':'border-red-200'} p-3">
+                ${r.elegivelTotal && tipoBeneficio==='COMUTACAO' && r.beneficioComutacao ? `
+                  <div class="nao-quebrar mt-3 bg-white rounded-lg border border-folha-300 p-3">
+                    <p class="text-xs font-semibold text-folha-800 uppercase mb-1">Benefício Concreto — Comutação de 1/5</p>
+                    <p class="text-sm text-ink-700">Redução de <strong class="text-folha-700">${fmt({anos:r.beneficioComutacao.anos,meses:r.beneficioComutacao.meses,dias:r.beneficioComutacao.dias})}</strong> sobre o remanescente de pena em ${r.dataBaseDecreto.toLocaleDateString('pt-BR')}: <strong>${fmt(converterParaTempo(r.remanescente25DezDias))}</strong>.</p>
+                    <p class="text-sm text-ink-700 mt-1">Nova pena estimada: <strong>${fmt(converterParaTempo(r.penaTotalDias - r.beneficioComutacao.totalDias))}</strong></p>
+                  </div>
+                ` : ''}
+
+                <div class="nao-quebrar mt-3 bg-white rounded-lg border ${r.semPena?'border-ink-200':r.elegivelTotal?'border-folha-300':'border-red-200'} p-3">
                   <p class="text-xs font-bold text-ink-700 uppercase mb-1">Parecer</p>
                   <p class="text-sm text-ink-700 leading-relaxed">
-                    ${r.elegivelTotal
+                    ${r.semPena
+                      ? `Não havia pena a indultar ou comutar em ${dataBr(r.dataBaseDecreto)}${r.delitosFora.length?': todos os delitos têm fato posterior a essa data (art. 7º, <em>caput</em>)':''}. O Decreto nº ${r.decreto.numero} não se aplica ao caso.`
+                      : r.elegivelTotal
                       ? `O apenado <strong>${nome}</strong> faz jus ao benefício ${tipoBeneficio==='INDULTO'?'do <strong>Indulto</strong>':'da <strong>Comutação de Pena</strong>'} previsto no Decreto nº ${r.decreto.numero}.
-                         ${diasImpeditivos>0?'A trava de 2/3 sobre crimes impeditivos foi integralmente cumprida, inclusive na aferição autônoma (contada a partir do início de cumprimento de cada delito impeditivo).':''}
+                         ${r.reqImpCalc.totalDias>0?'A trava de 2/3 sobre crimes impeditivos foi integralmente cumprida, inclusive na aferição autônoma (contada a partir do início de cumprimento de cada delito impeditivo).':''}
                          ${temComutacoesAnteriores?'A pena base utilizada já reflete comutações anteriormente deferidas.':''}`
                       : `O apenado <strong>${nome}</strong> <u>não</u> faz jus ao benefício ${tipoBeneficio==='INDULTO'?'do <strong>Indulto</strong>':'da <strong>Comutação de Pena</strong>'} previsto no Decreto nº ${r.decreto.numero}.
                          ${!r.elegivelTemporal?`Faltam ${fmtLongo(r.saldoTempo)} para o requisito temporal global.`:''}
@@ -1735,6 +1911,7 @@
                     }
                   </p>
                 </div>
+              </div>
               </div>
             `).join('')}
           </div>
@@ -1763,12 +1940,18 @@
       const botoes = elemento.querySelector('.no-print');
       if (botoes) botoes.style.display = 'none';
 
+      const margem = 8; // mm
+      // Largura útil do A4 em pixels inteiros: com fração, cada página escorrega 1 px e sobra um filete no pé
+      const larguraUtil = Math.floor((210 - 2 * margem) / 25.4 * 96);
+
       const opt = {
-        margin: 8,
+        margin: margem,
         filename: nomeArquivo,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        html2canvas: { scale: 2, useCORS: true, width: larguraUtil },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        // Três decretos ocupam mais páginas: não partir o bloco de cada decreto, quadros, linhas e títulos
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.bloco-inteiro', '.nao-quebrar', 'tr', 'h2'] }
       };
 
       if (typeof html2pdf !== 'undefined') {
@@ -1798,6 +1981,7 @@
       document.getElementById('reincidente').checked = false;
       document.getElementById('falta-grave-2024').checked = false;
       document.getElementById('falta-grave-2025').checked = false;
+      document.getElementById('falta-grave-2026').checked = false;
       document.getElementById('data-geracao').value = '';
 
       penaTotalSEEUOriginal = null;
@@ -1883,6 +2067,17 @@
           return acc + converterParaDias(p.penaTotalProcesso?.anos||0, p.penaTotalProcesso?.meses||0, p.penaTotalProcesso?.dias||0);
         }, 0);
 
+        // Se o total do SEEU já vem sem os processos "(Extinta)", a pena deles volta para o valor guardado:
+        // recalcularPenaTotalSEEU() e removerProcesso() descontam os extintos e, sem isto, descontariam duas vezes.
+        const somaExtintosDias = processos.filter(p => p.isExtinto).reduce((acc, p) => {
+          return acc + converterParaDias(p.penaTotalProcesso?.anos||0, p.penaTotalProcesso?.meses||0, p.penaTotalProcesso?.dias||0);
+        }, 0);
+        const totalSEEUDias = converterParaDias(penaTotalSEEUOriginal.anos, penaTotalSEEUOriginal.meses, penaTotalSEEUOriginal.dias);
+        const totalSemExtintos = totalSEEUDias - (somaProcessosOriginalDias - somaExtintosDias) < somaExtintosDias / 2;
+        if (somaExtintosDias > 0 && totalSEEUDias > 0 && totalSemExtintos) {
+          penaTotalSEEUOriginal = converterParaTempo(totalSEEUDias + somaExtintosDias);
+        }
+
         renderizarProcessos();
         atualizarInfoPenas();
 
@@ -1894,7 +2089,7 @@
         mostrarSucesso(`
           <strong>✓ Extração concluída</strong><br>
           <span class="text-xs">${qtdP} processo(s) · ${qtdD} delito(s) · ${qtdI} impeditivo(s) · ${qtdE} extinto(s)</span><br>
-          <span class="text-[11px] text-green-600">Verifique os dados e clique em "Calcular Elegibilidade"</span>
+          <span class="text-[11px] text-folha-600">Verifique os dados e clique em "Calcular Elegibilidade"</span>
         `);
       } catch (error) {
         console.error('Erro:', error);
