@@ -7,6 +7,9 @@
   <title>NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</title>
   <!--
     ATUALIZAÇÃO DE 24/12/2026
+      - Valor da comutação: 1/5 da pena cumprida quando ela supera o remanescente (art. 13, § 1º); havendo impeditivo, 1/5 da
+        pena dos crimes não impeditivos. Antes era sempre 1/5 do remanescente total. A redução nunca passa do que falta cumprir.
+      - Só crimes impeditivos: o app concluía pela elegibilidade; agora conclui que não há pena a indultar ou comutar.
       - Botão para baixar o app (baixar.html). O arquivo baixado funciona sem internet, fica na pasta offline/ e é
         gerado a partir deste. Ao alterar o index.html, rode offline/gerar.mjs. Sem isso, baixar.html entrega o próprio
         index.html, que precisa de internet, para que ninguém receba um cálculo desatualizado.
@@ -161,7 +164,7 @@
     <p class="text-center text-[11px] text-ink-500 mb-5 leading-relaxed">
       App criado em 30/12/25 pelo Defensor Público (DPERJ) <strong class="text-brand-800">Carlos Alberto de F. e Silva Jr.</strong><br>
       Para utilização pelos Defensores Públicos (DPGE/RJ) e pessoal de apoio.<br>
-      Atualizado em 23/12/26 com o Decreto nº 13.218/2026.
+      Atualizado em 24/12/26 com o Decreto nº 13.218/2026.
     </p>
 
     <!-- ======== FORM SECTION ======== -->
@@ -1487,17 +1490,30 @@
       const saldoDias = diasCumpridosNaDataBase - requisitoTotalDias;
       const elegivelTemporal = saldoDias >= 0;
       const travaImpeditivaAutonomaOk = !travaAutonoma.aplicavel || travaAutonoma.cumprida;
-      const elegivelTotal = !semPena && elegivelTemporal && !faltaGrave && travaImpeditivaAutonomaOk;
+      // Impeditivo nunca é indultado nem comutado (art. 1º): sem pena de crime comum, não há o que conceder
+      const penaComumDias = converterParaDias(dados.pcbAnos, dados.pcbMeses, dados.pcbDias);
+      const soImpeditivos = !semPena && penaComumDias === 0;
+      const elegivelTotal = !semPena && !soImpeditivos && elegivelTemporal && !faltaGrave && travaImpeditivaAutonomaOk;
 
-      // Calcular benefício concreto da comutação (1/5 do remanescente da pena em 25/12)
+      // Benefício concreto da comutação: 1/5 sobre a base que o decreto manda usar
+      //   COMUM        há impeditivo: só a pena dos crimes não impeditivos é comutada (art. 1º e art. 7º, par. único)
+      //   CUMPRIDA     sem impeditivo e pena cumprida superior ao remanescente (art. 13, § 1º)
+      //   REMANESCENTE demais casos (art. 13, caput)
+      // O § 1º manda descontar as comutações anteriores. Aqui elas já estão fora do total do SEEU, não da pena cumprida.
       let beneficioComutacao = null;
       let remanescente25DezDias = null;
+      let baseComutacao = null;
       if (tipoBeneficio === 'COMUTACAO' && elegivelTotal) {
-        const penaTotalCalculoDias = converterParaDias(dados.pcbAnos, dados.pcbMeses, dados.pcbDias)
-          + converterParaDias(dados.anosImp, dados.mesesImp, dados.diasImp);
-        remanescente25DezDias = Math.max(0, penaTotalCalculoDias - diasCumpridosNaDataBase);
-        const rem = converterParaTempo(remanescente25DezDias);
-        beneficioComutacao = calcularFracao(rem.anos, rem.meses, rem.dias, 1, 5);
+        const diasImpeditivos = converterParaDias(dados.anosImp, dados.mesesImp, dados.diasImp);
+        remanescente25DezDias = Math.max(0, penaComumDias + diasImpeditivos - diasCumpridosNaDataBase);
+        baseComutacao = diasImpeditivos > 0 ? { tipo: 'COMUM', dias: penaComumDias }
+          : diasCumpridosNaDataBase > remanescente25DezDias ? { tipo: 'CUMPRIDA', dias: diasCumpridosNaDataBase }
+          : { tipo: 'REMANESCENTE', dias: remanescente25DezDias };
+        const quinto = Math.floor(baseComutacao.dias / 5);
+        // A redução não pode passar do que ainda falta cumprir
+        baseComutacao.limitada = quinto > remanescente25DezDias;
+        const totalDias = Math.min(quinto, remanescente25DezDias);
+        beneficioComutacao = { ...converterParaTempo(totalDias), totalDias };
       }
 
       return {
@@ -1513,7 +1529,7 @@
         saldoDias, elegivelTemporal, elegivelTotal,
         travaAutonoma, travaImpeditivaAutonomaOk,
         beneficioComutacao,
-        remanescente25DezDias,
+        remanescente25DezDias, baseComutacao, soImpeditivos,
         cumpridoDataBaseTempo: converterParaTempo(diasCumpridosNaDataBase),
         saldoTempo: converterParaTempo(Math.abs(saldoDias)),
         requisitoTotalTempo: converterParaTempo(requisitoTotalDias)
@@ -1901,8 +1917,14 @@
                 ${r.elegivelTotal && tipoBeneficio==='COMUTACAO' && r.beneficioComutacao ? `
                   <div class="nao-quebrar mt-3 bg-white rounded-lg border border-folha-300 p-3">
                     <p class="text-xs font-semibold text-folha-800 uppercase mb-1">Benefício Concreto — Comutação de 1/5</p>
-                    <p class="text-sm text-ink-700">Redução de <strong class="text-folha-700">${fmt({anos:r.beneficioComutacao.anos,meses:r.beneficioComutacao.meses,dias:r.beneficioComutacao.dias})}</strong> sobre o remanescente de pena em ${r.dataBaseDecreto.toLocaleDateString('pt-BR')}: <strong>${fmt(converterParaTempo(r.remanescente25DezDias))}</strong>.</p>
-                    <p class="text-sm text-ink-700 mt-1">Nova pena estimada: <strong>${fmt(converterParaTempo(r.penaTotalDias - r.beneficioComutacao.totalDias))}</strong></p>
+                    ${r.remanescente25DezDias === 0 ? `<p class="text-sm text-ink-700">A pena já estava integralmente cumprida em ${dataBr(r.dataBaseDecreto)}: não há remanescente a comutar.</p>` : `
+                    <p class="text-sm text-ink-700">Base de cálculo: ${{
+                      COMUM: `pena dos crimes não impeditivos, <strong>${fmt(converterParaTempo(r.baseComutacao.dias))}</strong>. A pena dos impeditivos não é comutada (art. 1º e art. 7º, parágrafo único).`,
+                      CUMPRIDA: `pena cumprida em ${dataBr(r.dataBaseDecreto)}, <strong>${fmt(converterParaTempo(r.baseComutacao.dias))}</strong>, por ser superior ao remanescente de ${fmt(converterParaTempo(r.remanescente25DezDias))} (art. 13, § 1º).`,
+                      REMANESCENTE: `remanescente de pena em ${dataBr(r.dataBaseDecreto)}, <strong>${fmt(converterParaTempo(r.baseComutacao.dias))}</strong> (art. 13, <em>caput</em>).`
+                    }[r.baseComutacao.tipo]}</p>
+                    <p class="text-sm text-ink-700 mt-1">Redução de 1/5: <strong class="text-folha-700">${fmt(r.beneficioComutacao)}</strong>${r.baseComutacao.limitada ? `, limitada ao que faltava cumprir (1/5 da base seriam ${fmt(converterParaTempo(Math.floor(r.baseComutacao.dias / 5)))})` : ''}.</p>
+                    <p class="text-sm text-ink-700 mt-1">Nova pena estimada: <strong>${fmt(converterParaTempo(r.penaTotalDias - r.beneficioComutacao.totalDias))}</strong></p>`}
                   </div>
                 ` : ''}
 
@@ -1916,6 +1938,7 @@
                          ${r.reqImpCalc.totalDias>0?'A trava de 2/3 sobre crimes impeditivos foi integralmente cumprida, inclusive na aferição autônoma (contada a partir do início de cumprimento de cada delito impeditivo).':''}
                          ${temComutacoesAnteriores?'A pena base utilizada já reflete comutações anteriormente deferidas.':''}`
                       : `O apenado <strong>${nome}</strong> <u>não</u> faz jus ao benefício ${tipoBeneficio==='INDULTO'?'do <strong>Indulto</strong>':'da <strong>Comutação de Pena</strong>'} previsto no Decreto nº ${r.decreto.numero}.
+                         ${r.soImpeditivos?'Não há pena de crime não impeditivo a indultar ou comutar: os crimes impeditivos não admitem o benefício (art. 1º).':''}
                          ${!r.elegivelTemporal?`Faltam ${fmtLongo(r.saldoTempo)} para o requisito temporal global.`:''}
                          ${r.travaAutonoma && r.travaAutonoma.aplicavel && !r.travaImpeditivaAutonomaOk && !r.travaAutonoma.faltaDataInicio ? `Não foi cumprida a trava autônoma de 2/3 do(s) crime(s) impeditivo(s), contada a partir do início de cumprimento de cada delito (flagrante ou recaptura) até 25/12/${r.decretoKey} — conforme entendimento firmado pelo STJ (HC 890.929), STF (RHC em HC 1.043.692) e TJSP (Reg. 2026.0000162326), no sentido de que o lapso de 2/3 do crime impeditivo deve ser aferido de forma autônoma, não podendo ser preenchido por tempo cumprido anteriormente por crimes comuns.`:''}
                          ${r.travaAutonoma && r.travaAutonoma.faltaDataInicio ? `Não foi possível concluir a aferição autônoma da trava de 2/3: falta informar a data de início de cumprimento de pelo menos um delito impeditivo.`:''}
