@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#154c2d">
+  <title>Baixar a versão 2.0 · NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'DM Sans', system-ui, sans-serif; background: #e4f3e8; color: #22312a; line-height: 1.55; }
+    header { background: #154c2d; color: #ffffff; }
+    header p { max-width: 40rem; margin: 0 auto; padding: 1.25rem 1.25rem; font-weight: 700; letter-spacing: -.01em; }
+    .regua { height: 8px; background: linear-gradient(90deg, #d5e0a6, #99a934, #49b95d, #21993f, #19966e, #1e776d, #006521); }
+    main { max-width: 40rem; margin: 2rem auto; padding: 0 1.25rem; }
+    .quadro { background: #ffffff; border: 1px solid #bde5c7; border-radius: 1rem; padding: 1.75rem; }
+    h1 { margin: 0 0 .5rem; font-size: 1.5rem; line-height: 1.25; color: #154c2d; }
+    #estado { margin: 0 0 1.25rem; }
+    .botao { display: inline-block; padding: .8rem 1.5rem; border-radius: .75rem; background: #007d2b; color: #ffffff; font-weight: 700; text-decoration: none; }
+    .botao:hover { background: #006521; }
+    a:focus-visible { outline: 3px solid #49b95d; outline-offset: 2px; }
+    ol { margin: 1.5rem 0 0; padding-left: 1.25rem; }
+    li + li { margin-top: .5rem; }
+    li strong { overflow-wrap: anywhere; }
+    .online { margin: 1.25rem 0 0; font-size: .925rem; }
+    .online a { color: #154c2d; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <p>NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</p>
+    <div class="regua" aria-hidden="true"></div>
+  </header>
+
+  <main>
+    <div class="quadro">
+      <h1>Baixar a versão 2.0</h1>
+      <p id="estado" role="status">Clique no botão para baixar o app.</p>
+      <a id="baixar" class="botao" href="offline/NUSPEN_CALC_INDULTO_COMUTACAO_2.0.html" download="NUSPEN_CALC_INDULTO_COMUTACAO_2.0.html">Baixar agora</a>
+      <ol>
+        <li>Abra a pasta <em>Downloads</em>.</li>
+        <li>Abra o arquivo <strong>NUSPEN_CALC_<wbr>INDULTO_<wbr>COMUTACAO_2.0.html</strong>. <span id="internet">Ele roda no navegador e funciona sem internet.</span></li>
+      </ol>
+    </div>
+    <p class="online">Prefere não baixar? <a href="./">Use direto no navegador</a>.</p>
+  </main>
+
+  <script>
+    (async () => {
+      const link = document.getElementById('baixar');
+      const estado = document.getElementById('estado');
+      const ler = async (endereco) => {
+        const r = await fetch(endereco, { cache: 'no-cache' });
+        if (!r.ok) throw new Error(endereco);
+        return r.arrayBuffer();
+      };
+      estado.textContent = 'Preparando o download…';
+      try {
+        // A cópia que funciona sem internet é gerada a partir do index.html (offline/gerar.mjs) e guarda o código dele.
+        // Se o index.html mudou e a cópia não, baixa o próprio index.html: atual, mas precisa de internet para abrir.
+        const [app, origem] = await Promise.all([ler('index.html'), ler('offline/origem.txt')]);
+        const codigo = [...new Uint8Array(await crypto.subtle.digest('SHA-256', app))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (new TextDecoder().decode(origem).trim() === codigo) {
+          link.href += '?v=' + codigo.slice(0, 12); // evita que o navegador entregue uma cópia antiga guardada
+        } else {
+          link.href = 'index.html';
+          document.getElementById('internet').textContent = 'Ele roda no navegador e, por enquanto, precisa de internet para abrir.';
+        }
+      } catch (erro) {
+        console.warn('Não deu para conferir a versão:', erro);
+      }
+      link.click();
+      estado.textContent = 'O download começou. Se o arquivo não aparecer, clique no botão.';
+    })();
+  </script>
+</body>
+</html>

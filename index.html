@@ -6,6 +6,10 @@
   <meta name="theme-color" content="#154c2d">
   <title>NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</title>
   <!--
+    ATUALIZAÇÃO DE 24/12/2026
+      - Botão para baixar o app (baixar.html). O arquivo baixado funciona sem internet, fica na pasta offline/ e é
+        gerado a partir deste. Ao alterar o index.html, rode offline/gerar.mjs. Sem isso, baixar.html entrega o próprio
+        index.html, que precisa de internet, para que ninguém receba um cálculo desatualizado.
     ATUALIZAÇÃO DE 23/12/2026
     Decreto nº 13.218/2026
       - Terceiro decreto (ref. 25/12/2026) na seleção, na falta grave, no cálculo e no relatório.
@@ -162,6 +166,14 @@
 
     <!-- ======== FORM SECTION ======== -->
     <div id="form-section" class="space-y-5">
+
+      <!-- Baixar o app (na cópia offline, offline/gerar.mjs troca este bloco pelo endereço da versão mais recente) -->
+      <p id="baixar-app" class="text-center no-print">
+        <a href="https://carlosjuniordp.github.io/NUSPENVERSAO20/baixar.html" class="inline-flex items-center gap-2 px-4 py-2 border border-brand-300 bg-white rounded-xl hover:bg-brand-50 text-sm font-medium text-brand-800 transition-colors">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" /></svg>
+          Baixar o app para usar sem internet
+        </a>
+      </p>
 
       <!-- Upload PDF -->
       <div id="upload-area" class="bg-brand-50 border-2 border-dashed border-brand-400 rounded-2xl p-8 text-center hover:border-folha-600 hover:bg-folha-50 transition-all cursor-pointer group">
