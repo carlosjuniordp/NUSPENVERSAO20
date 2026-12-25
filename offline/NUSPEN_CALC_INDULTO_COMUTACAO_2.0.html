@@ -12,6 +12,11 @@
   <title>NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</title>
   <!--
     ATUALIZAÇÃO DE 25/12/2026
+      - Reincidência: lida do SEEU em cada delito e marcada por decreto, com os delitos até 25/12 do ano (art. 14). Antes a caixa
+        era única, manual e valia para os três decretos.
+      - Interrupções do cumprimento: lidas do quadro de eventos e conferidas com o "Total Interrupções" do SEEU. Ao levar a pena
+        cumprida a 25/12, o período em que ela não correu não é descontado nem somado. Quadro editável no formulário.
+      - Baixar PDF com a página rolada: o relatório saía deslocado, com página em branco e sem a conclusão.
       - Delito omitido na leitura do PDF: o leitor só aceitava letras no nome do delito. "Corrupção de menores de 18 anos"
         (art. 244-B do ECA, impeditivo pelo art. 1º, XIII) tem número, e a usura do art. 4º da Lei 1.521/51 tem vírgula.
         Agora o delito é localizado pelo rótulo "Artigo da Lei:", qualquer que seja o nome (localizarDelitos).
@@ -722,6 +727,8 @@ video {
   position: absolute;
 }.relative {
   position: relative;
+}.col-span-2 {
+  grid-column: span 2 / span 2;
 }.mx-auto {
   margin-left: auto;
   margin-right: auto;
@@ -829,10 +836,18 @@ video {
   gap: 0.75rem;
 }.gap-4 {
   gap: 1rem;
+}.gap-x-4 {
+  column-gap: 1rem;
 }.gap-x-6 {
   column-gap: 1.5rem;
+}.gap-y-1 {
+  row-gap: 0.25rem;
 }.gap-y-1\.5 {
   row-gap: 0.375rem;
+}.space-y-0\.5 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-top: calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(0.125rem * var(--tw-space-y-reverse));
 }.space-y-1 > :not([hidden]) ~ :not([hidden]) {
   --tw-space-y-reverse: 0;
   margin-top: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));
@@ -1109,12 +1124,18 @@ video {
 }.py-6 {
   padding-top: 1.5rem;
   padding-bottom: 1.5rem;
+}.pb-1\.5 {
+  padding-bottom: 0.375rem;
 }.pb-2 {
   padding-bottom: 0.5rem;
+}.pb-2\.5 {
+  padding-bottom: 0.625rem;
 }.pl-5 {
   padding-left: 1.25rem;
 }.pr-2 {
   padding-right: 0.5rem;
+}.pt-2\.5 {
+  padding-top: 0.625rem;
 }.pt-3 {
   padding-top: 0.75rem;
 }.text-left {
@@ -1298,6 +1319,9 @@ video {
 }.hover\:text-brand-700:hover {
   --tw-text-opacity: 1;
   color: rgb(25 98 55 / var(--tw-text-opacity, 1));
+}.hover\:text-jade-900:hover {
+  --tw-text-opacity: 1;
+  color: rgb(0 55 38 / var(--tw-text-opacity, 1));
 }.hover\:text-red-500:hover {
   --tw-text-opacity: 1;
   color: rgb(192 74 70 / var(--tw-text-opacity, 1));
@@ -1340,6 +1364,10 @@ video {
 
   .md\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .md\:grid-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .md\:text-2xl {
@@ -1461,11 +1489,19 @@ video {
             </div>
             <div>
               <span class="hidden md:block text-xs font-medium text-brand-700 mb-1.5">Condição</span>
-              <label class="flex items-center gap-2.5 px-4 py-2.5 border border-brand-200 rounded-xl cursor-pointer hover:bg-brand-50 transition-colors has-[:checked]:border-folha-600 has-[:checked]:bg-folha-100">
-                <input type="checkbox" id="reincidente" class="w-4 h-4" onchange="atualizarTipoBeneficio()">
-                <span class="text-sm text-brand-900 font-medium">Reincidente</span>
-              </label>
-              <p class="text-[11px] text-ink-500 mt-1 px-1">Afere-se em 25/12 de cada decreto (art. 14). Se mudou entre os anos, analise um decreto por vez.</p>
+              <div class="border border-brand-200 rounded-xl transition-colors has-[:checked]:border-folha-600 has-[:checked]:bg-folha-100">
+                <label class="flex items-center gap-2.5 px-4 pt-2.5 pb-1.5 cursor-pointer">
+                  <input type="checkbox" id="reincidente" class="w-4 h-4" onchange="marcarReincidencia(this.checked)">
+                  <span class="text-sm text-brand-900 font-medium">Reincidente</span>
+                </label>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-2.5 text-xs text-ink-600">
+                  <span>em 25/12 de:</span>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="reincidente-2024" class="w-3.5 h-3.5" onchange="atualizarReincidencia()"> 2024</label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="reincidente-2025" class="w-3.5 h-3.5" onchange="atualizarReincidencia()"> 2025</label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="reincidente-2026" class="w-3.5 h-3.5" onchange="atualizarReincidencia()"> 2026</label>
+                </div>
+              </div>
+              <p id="info-reincidencia" class="text-[11px] text-ink-500 mt-1 px-1">Afere-se em 25/12 de cada decreto (art. 14).</p>
             </div>
           </div>
         </div>
@@ -1533,6 +1569,16 @@ video {
             <p class="text-[11px] text-jade-700 mt-2 leading-relaxed">
               Leva a pena cumprida até 25/12 de cada decreto: retroage se o relatório é posterior à data e projeta se é anterior. Extraída automaticamente do rodapé do PDF.
             </p>
+          </div>
+
+          <!-- Interrupções -->
+          <div class="bg-jade-50 border border-jade-200 rounded-xl p-4">
+            <p class="text-xs font-semibold text-jade-800 mb-1">Interrupções do cumprimento</p>
+            <p class="text-[11px] text-jade-700 leading-relaxed mb-3">
+              Períodos em que a pena não correu, como fuga, soltura ou livramento revogado. Não são descontados quando a pena cumprida retroage a 25/12. Lidos do quadro de eventos do SEEU.
+            </p>
+            <div id="interrupcoes-container" class="space-y-2"><p class="text-xs text-ink-500">Nenhuma interrupção informada.</p></div>
+            <button type="button" onclick="adicionarInterrupcao()" class="mt-3 text-xs font-medium text-jade-700 hover:text-jade-900 transition-colors">+ Adicionar interrupção</button>
           </div>
         </div>
       </section>
@@ -1784,12 +1830,46 @@ video {
       return 'COMUTACAO';
     }
 
+    // Reincidência: aferida em 25/12 de cada decreto (art. 14). A caixa "Reincidente" marca ou desmarca os três anos.
+    function ehReincidente(k) { return document.getElementById(`reincidente-${k}`).checked; }
+    function marcarReincidencia(valor) {
+      Object.keys(DECRETOS).forEach(k => { document.getElementById(`reincidente-${k}`).checked = !!valor; });
+      atualizarReincidencia();
+    }
+    function atualizarReincidencia() {
+      const anos = Object.keys(DECRETOS).map(ehReincidente);
+      const caixa = document.getElementById('reincidente');
+      caixa.checked = anos.every(Boolean);
+      caixa.indeterminate = anos.some(Boolean) && !caixa.checked;
+      atualizarTipoBeneficio();
+    }
+
+    // Marca a reincidência pelo registro do SEEU: em cada decreto, basta um delito com o registro entre os que entram na soma
+    function aplicarReincidenciaDoSEEU() {
+      const delitos = processos.filter(p => !p.isExtinto).flatMap(p => p.delitos).filter(d => d.artigo);
+      const lidos = delitos.filter(d => typeof d.reincidente === 'boolean');
+      Object.entries(DECRETOS).forEach(([k, dec]) => {
+        document.getElementById(`reincidente-${k}`).checked = lidos.some(d => d.reincidente && !posteriorAoDecreto(d, dec.dataBase));
+      });
+      atualizarReincidencia();
+      const n = lidos.filter(d => d.reincidente).length;
+      const anos = Object.keys(DECRETOS).filter(ehReincidente);
+      const texto = lidos.length === 0 ? '⚠️ Reincidência não lida no PDF: confira e marque a caixa, se for o caso.'
+        : n === 0 ? 'Reincidência: o SEEU não registra.'
+        : `Reincidência: o SEEU registra em ${n} de ${delitos.length} delito${delitos.length>1?'s':''}; marcada em ${anos.length ? listar(anos) : 'nenhum decreto (delito posterior às datas)'}.`;
+      document.getElementById('info-reincidencia').textContent = `${texto} Afere-se em 25/12 de cada decreto (art. 14).`;
+      return texto;
+    }
+
     function atualizarTipoBeneficio() {
       const tipo = getTipoBeneficio();
-      const reincidente = document.getElementById('reincidente').checked;
+      const anos = Object.keys(DECRETOS).filter(ehReincidente);
       const info = document.getElementById('info-beneficio');
       if (tipo === 'COMUTACAO') {
-        info.textContent = `Comutação (Art. 13): Requisito de ${reincidente?'1/4':'1/5'} (${reincidente?'reincidente':'primário'}) da pena → Redução de 1/5.`;
+        const requisito = anos.length === 0 ? '1/5 (primário) da pena'
+          : anos.length === Object.keys(DECRETOS).length ? '1/4 (reincidente) da pena'
+          : `1/4 da pena em ${listar(anos)} (reincidente) e 1/5 nos demais decretos (primário)`;
+        info.textContent = `Comutação (Art. 13): Requisito de ${requisito} → Redução de 1/5.`;
         info.className = 'text-[11px] text-folha-700 mt-2 px-1';
       } else {
         info.textContent = 'Indulto (Art. 9º): Selecione a fração aplicável a cada crime não impeditivo conforme a tabela do decreto.';
@@ -2039,9 +2119,40 @@ video {
       return delitos;
     }
 
+    // Eventos do cumprimento: "INTERRUPÇÃO 09/03/2023 Tipo: Data: Motivo: LIVRAMENTO CONDICIONAL" (valor antes do rótulo) ou
+    // "Tipo: INTERRUPÇÃO Motivo: LIVRAMENTO CONDICIONAL Data: 09/03/2023" (rótulo antes do valor)
+    function lerEventos(texto) {
+      const TIPO = '(PRISÃO\\s*\\/\\s*INÍCIO\\s+DE\\s+CUMPRIMENTO|INTERRUPÇÃO)', DATA = '(\\d{2}\\/\\d{2}\\/\\d{4})';
+      const valorAntes = [...texto.matchAll(new RegExp(`${TIPO}\\s+${DATA}\\s+Tipo:\\s*Data:`, 'g'))];
+      const rotuloAntes = [...texto.matchAll(new RegExp(`Tipo:\\s*${TIPO}\\s*Motivo:\\s*(.*?)\\s*Data:\\s*${DATA}`, 'g'))];
+      if (rotuloAntes.length > valorAntes.length) {
+        return rotuloAntes.map(m => ({ interrupcao: /^INTERRUP/.test(m[1]), motivo: m[2].slice(0, 80), data: m[3] }));
+      }
+      return valorAntes.map((m, i) => {
+        const cauda = texto.substring(m.index + m[0].length, valorAntes[i+1] ? valorAntes[i+1].index : m.index + m[0].length + 600);
+        const motivo = cauda.match(/Motivo:\s*(.*?)\s*(?:Pág\.:|INCIDENTES\b|Tipo:|Fim do Relatório|$)/);
+        return { interrupcao: /^INTERRUP/.test(m[1]), motivo: motivo ? motivo[1].slice(0, 80) : '', data: m[2] };
+      });
+    }
+
+    // Registro de reincidência do delito no SEEU: true, false ou null (não lido).
+    // No texto do PDF os valores vêm depois dos rótulos, nesta ordem: data da infração, resultado morte, reincidente comum,
+    // reincidente específico, frações, comando de organização criminosa, violência ou grave ameaça, "Pena Imposta:".
+    function lerReincidencia(secaoDelito) {
+      const junto = secaoDelito.match(/Reincidente\s+comum:\s*([SN])\b.*?Reincidente\s+específico:\s*([SN])\b/);
+      if (junto) return junto[1] === 'S' || junto[2] === 'S';
+      const campos = secaoDelito.split(/Pena\s+Imposta:/i)[0];
+      const emOrdem = campos.match(/\s[SN]\s+([SN])\s+([SN])(?=\s)/);
+      if (emOrdem) return emOrdem[1] === 'S' || emOrdem[2] === 'S';
+      // Sem os campos S/N, vale a condição que acompanha a fração: "1/2 - Comum Reincidente", "1/3 - Comum Primário"
+      if (/\d\/\d\s*-\s*[A-Za-zÀ-ÿ]+\s+Reincidente/i.test(secaoDelito)) return true;
+      if (/\d\/\d\s*-\s*[A-Za-zÀ-ÿ]+\s+Primári/i.test(secaoDelito)) return false;
+      return null;
+    }
+
     function parsearPDF(textoOriginal) {
       const texto = textoOriginal.replace(/\s+/g, ' ').trim();
-      console.log('=== PARSER V11 (Decreto 13.218/2026) ===');
+      console.log('=== PARSER V12 (Decreto 13.218/2026) ===');
       console.log('Texto normalizado:', texto.length, 'chars');
 
       const dados = {
@@ -2049,6 +2160,7 @@ video {
         penaTotalImposta: { anos: 0, meses: 0, dias: 0 },
         penaCumprida: { anos: 0, meses: 0, dias: 0 },
         dataGeracao: null,
+        totalInterrupcoes: null, eventos: [], eventosNaoLidos: 0,
         processos: []
       };
 
@@ -2078,6 +2190,14 @@ video {
       if (cumprMatch) {
         dados.penaCumprida = { anos: parseInt(cumprMatch[1]), meses: parseInt(cumprMatch[2]), dias: parseInt(cumprMatch[3]) };
       }
+
+      // EVENTOS DE INÍCIO, REINÍCIO E INTERRUPÇÃO e total de interrupções
+      const totalInterrupcoesMatch = texto.match(/Total\s+Interrupções:\s*(\d+)a(\d+)m(\d+)d/i);
+      if (totalInterrupcoesMatch) {
+        dados.totalInterrupcoes = { anos: parseInt(totalInterrupcoesMatch[1]), meses: parseInt(totalInterrupcoesMatch[2]), dias: parseInt(totalInterrupcoesMatch[3]) };
+      }
+      dados.eventos = lerEventos(texto);
+      dados.eventosNaoLidos = Math.max(0, (texto.match(/Tipo:\s*Data:/g) || []).length - dados.eventos.length);
 
       // PROCESSOS
       const inicioProcessos = texto.indexOf('PROCESSOS CRIMINAIS');
@@ -2204,7 +2324,7 @@ video {
           delitos.push({
             artigo, descricao: descricaoEnriquecida, lei,
             anos: penaAssociada.anos, meses: penaAssociada.meses, dias: penaAssociada.dias,
-            isImpeditivo: impeditivo, dataFato: dataFatoExtraida,
+            isImpeditivo: impeditivo, dataFato: dataFatoExtraida, reincidente: lerReincidencia(secaoDelito),
             // Pré-preenchimento: para delitos impeditivos, assume flagrante (dataInicioCumprimento = dataFato).
             // Usuário deve ajustar manualmente se houve recaptura posterior.
             dataInicioCumprimento: impeditivo ? dataFatoExtraida : ''
@@ -2249,9 +2369,10 @@ video {
       });
       const total = converterParaDias(document.getElementById('pena-total-anos').value, document.getElementById('pena-total-meses').value, document.getElementById('pena-total-dias').value);
       if (somaAtivos < total) itens.push(`Os processos somam ${tempo(somaAtivos)}, menos que a Pena Total Imposta (${tempo(total)}): confira se falta algum processo.`);
+      if (avisoInterrupcoes) itens.push(avisoInterrupcoes);
       return itens.length === 0 ? '' : `
         <div class="aviso-conferencia bg-white border border-red-300 border-l-4 border-l-red-600 rounded-lg p-3 text-sm text-red-800">
-          <p class="font-bold mb-1">⚠️ Confira com o PDF do SEEU: a soma das penas não bate</p>
+          <p class="font-bold mb-1">⚠️ Confira com o PDF do SEEU: há dados que não batem</p>
           <ul class="list-disc pl-5 space-y-1 text-xs">${itens.map(t => `<li>${t}</li>`).join('')}</ul>
         </div>`;
     }
@@ -2568,19 +2689,138 @@ video {
     // ==========================================
     // CÁLCULO PRINCIPAL
     // ==========================================
+    // ==========================================
+    // INTERRUPÇÕES DO CUMPRIMENTO DA PENA
+    // ==========================================
+    // Períodos em que a pena não correu (fuga, soltura, livramento revogado), do quadro de eventos do SEEU.
+    // Contagem do SEEU: o dia da interrupção não é cumprido; o dia do reinício é.
+    let interrupcoes = [];      // { inicio, fim ('' = em aberto), motivo, suspende (não conta como pena cumprida) }
+    let avisoInterrupcoes = ''; // divergência com o "Total Interrupções" do SEEU
+    const somarDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const diasEntre = (a, b) => Math.round((b - a) / (1000*60*60*24));
+
+    // Pena cumprida entre duas datas (não conta a primeira, conta a última), sem os períodos de interrupção.
+    // Cada trecho cumprido é medido em anos, meses e dias de calendário.
+    function tempoCumpridoEntre(de, ate) {
+      const cortes = interrupcoes.filter(i => i.suspende)
+        .map(i => ({ inicio: i.inicio, fim: i.fim, motivo: i.motivo, ini: lerData(i.inicio), volta: lerData(i.fim) }))
+        .filter(c => c.ini && c.ini <= ate && (!c.volta || (c.volta > c.ini && c.volta > somarDias(de, 1))))
+        .sort((a, b) => a.ini - b.ini);
+      if (cortes.length === 0) {
+        const tempo = intervaloAMD(de, ate);
+        return { tempo, dias: converterParaDias(tempo.anos, tempo.meses, tempo.dias), corridos: diasEntre(de, ate), cortes };
+      }
+      let dias = 0, corridos = 0, ultimo = de; // último dia já examinado
+      const contarAte = (fim) => {
+        if (fim <= ultimo) return;
+        const t = intervaloAMD(ultimo, fim);
+        dias += converterParaDias(t.anos, t.meses, t.dias);
+        corridos += diasEntre(ultimo, fim);
+        ultimo = fim;
+      };
+      for (const c of cortes) {
+        contarAte(somarDias(c.ini, -1));
+        const vespera = c.volta && c.volta <= ate ? somarDias(c.volta, -1) : ate;
+        if (vespera > ultimo) ultimo = vespera;
+      }
+      contarAte(ate);
+      return { tempo: converterParaTempo(dias), dias, corridos, cortes };
+    }
+
+    // Do quadro de eventos aos períodos: de cada INTERRUPÇÃO até o início de cumprimento seguinte
+    function periodosDeInterrupcao(eventos) {
+      const periodos = [];
+      let aberto = null;
+      eventos.map((e, i) => ({ ...e, i, d: lerData(e.data) })).filter(e => e.d).sort((a, b) => a.d - b.d || a.i - b.i).forEach(e => {
+        if (e.interrupcao) { if (!aberto) aberto = { inicio: e.data, fim: '', motivo: e.motivo, suspende: true }; }
+        else if (aberto) { if (e.data !== aberto.inicio) periodos.push({ ...aberto, fim: e.data }); aberto = null; }
+      });
+      if (aberto) periodos.push(aberto);
+      return periodos;
+    }
+
+    // Confere os períodos com o "Total Interrupções" do SEEU e desmarca os que ele não computa: livramento condicional em
+    // curso ou evento de processo já extinto aparece no quadro, mas não reduz a pena cumprida.
+    function conferirInterrupcoes(periodos, total, dataGeracao) {
+      const alvo = total ? total.anos * 365 + total.meses * 365 / 12 + total.dias : 0;
+      const dias = periodos.map(p => diasEntre(lerData(p.inicio), lerData(p.fim) || dataGeracao || new Date()));
+      const bate = (escolha) => Math.abs(dias.reduce((s, d, i) => s + (escolha[i] ? d : 0), 0) - alvo) <= 2;
+      const todos = periodos.map(() => true);
+      const semLivramento = periodos.map(p => !/LIVRAMENTO/i.test(p.motivo));
+      let escolha = bate(todos) ? todos : bate(semLivramento) ? semLivramento : null;
+      if (!escolha && periodos.length <= 12) {
+        const possiveis = [];
+        for (let m = 0; m < 2 ** periodos.length; m++) { const e = periodos.map((_, i) => !!(m >> i & 1)); if (bate(e)) possiveis.push(e); }
+        if (possiveis.length === 1) escolha = possiveis[0];
+      }
+      periodos.forEach((p, i) => { p.suspende = escolha ? escolha[i] : true; });
+      return !!escolha;
+    }
+
+    // Preenche o quadro de interrupções a partir do PDF e devolve o resumo para a mensagem de leitura
+    function aplicarInterrupcoesDoSEEU(dados) {
+      interrupcoes = periodosDeInterrupcao(dados.eventos || []);
+      const total = dados.totalInterrupcoes;
+      const bate = conferirInterrupcoes(interrupcoes, total, dados.dataGeracao);
+      const textoTotal = total ? fmt(total) : 'nenhuma';
+      // Só importam os períodos que alcançam a primeira data de referência
+      const primeira = Object.values(DECRETOS).map(d => d.dataBase).sort((a, b) => a - b)[0];
+      const alcancam = interrupcoes.filter(i => !i.fim || lerData(i.fim) > primeira);
+      const foraDaConta = alcancam.filter(i => !i.suspende && !/LIVRAMENTO/i.test(i.motivo));
+      avisoInterrupcoes = total && interrupcoes.length === 0
+        ? `O SEEU informa interrupções de <strong>${textoTotal}</strong>, mas nenhuma foi lida no quadro de eventos: preencha o quadro "Interrupções do cumprimento".`
+        : dados.eventosNaoLidos > 0 || (!bate && alcancam.length > 0)
+        ? `As interrupções lidas não conferem com o "Total Interrupções" do SEEU (<strong>${textoTotal}</strong>): confira o quadro "Interrupções do cumprimento".`
+        : foraDaConta.length > 0
+        ? `O SEEU não computa a interrupção iniciada em ${listar(foraDaConta.map(i => i.inicio))}: confira o quadro "Interrupções do cumprimento".`
+        : '';
+      renderizarInterrupcoes();
+      const n = interrupcoes.length;
+      return n === 0 || avisoInterrupcoes ? '' : `Interrupções: ${n} período${n>1?'s':''} lido${n>1?'s':''}, conforme o total do SEEU (${textoTotal}).`;
+    }
+
+    function renderizarInterrupcoes() {
+      document.getElementById('interrupcoes-container').innerHTML = interrupcoes.length === 0
+        ? '<p class="text-xs text-ink-500">Nenhuma interrupção informada.</p>'
+        : interrupcoes.map((it, i) => `
+          <div class="bg-white border border-jade-200 rounded-lg p-3">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <label class="block text-[10px] text-jade-700">Interrupção
+                <input type="date" value="${dataBrParaIso(it.inicio)}" onchange="atualizarInterrupcao(${i},'inicio',dataIsoParaBr(this.value))"
+                  class="mt-0.5 w-full px-2 py-1.5 border border-jade-200 rounded-lg text-xs text-ink-800"></label>
+              <label class="block text-[10px] text-jade-700">Reinício (vazio: em aberto)
+                <input type="date" value="${dataBrParaIso(it.fim)}" onchange="atualizarInterrupcao(${i},'fim',dataIsoParaBr(this.value))"
+                  class="mt-0.5 w-full px-2 py-1.5 border border-jade-200 rounded-lg text-xs text-ink-800"></label>
+              <label class="col-span-2 block text-[10px] text-jade-700">Motivo
+                <input type="text" value="${esc(it.motivo)}" onchange="atualizarInterrupcao(${i},'motivo',this.value)"
+                  class="mt-0.5 w-full px-2 py-1.5 border border-jade-200 rounded-lg text-xs text-ink-800"></label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
+              <label class="flex items-center gap-2 text-xs text-ink-700 cursor-pointer">
+                <input type="checkbox" ${it.suspende?'checked':''} onchange="atualizarInterrupcao(${i},'suspende',this.checked)" class="w-3.5 h-3.5">
+                Não conta como pena cumprida</label>
+              <button type="button" onclick="removerInterrupcao(${i})" class="text-[11px] text-red-600 hover:text-red-800">Remover</button>
+            </div>
+          </div>`).join('');
+    }
+    function atualizarInterrupcao(i, campo, valor) { interrupcoes[i][campo] = valor; avisoInterrupcoes = ''; }
+    function adicionarInterrupcao() { interrupcoes.push({ inicio: '', fim: '', motivo: '', suspende: true }); renderizarInterrupcoes(); }
+    function removerInterrupcao(i) { interrupcoes.splice(i, 1); avisoInterrupcoes = ''; renderizarInterrupcoes(); }
+
     function calcularParaDecreto(decretoKey, dados) {
       const decreto = DECRETOS[decretoKey];
       const dataBaseDecreto = decreto.dataBase;
 
       // Leva a pena cumprida do relatório até 25/12 do ano do decreto.
       // Relatório posterior a 25/12: retroage. Relatório anterior: projeta (pressupõe cumprimento contínuo).
+      // Período de interrupção não foi pena cumprida: não se desconta ao retroagir nem se soma ao projetar.
       const projetado = dados.dataGeracao < dataBaseDecreto;
-      const ajusteTempo = projetado
-        ? intervaloAMD(dados.dataGeracao, dataBaseDecreto)
-        : intervaloAMD(dataBaseDecreto, dados.dataGeracao);
-      const ajusteDias = converterParaDias(ajusteTempo.anos, ajusteTempo.meses, ajusteTempo.dias);
-      const diasCorridos = Math.round(Math.abs(dados.dataGeracao - dataBaseDecreto) / (1000*60*60*24));
-      const diasCumpridosNaDataBase = Math.max(0, dados.diasCumpridosNoRelatorio + (projetado ? ajusteDias : -ajusteDias));
+      const entre = projetado
+        ? tempoCumpridoEntre(dados.dataGeracao, dataBaseDecreto)
+        : tempoCumpridoEntre(dataBaseDecreto, dados.dataGeracao);
+      const ajusteTempo = entre.tempo;
+      const diasCorridos = entre.corridos;
+      const diasCumpridosNaDataBase = Math.max(0, dados.diasCumpridosNoRelatorio + (projetado ? entre.dias : -entre.dias));
 
       // Todos os delitos com fato posterior a 25/12: não havia pena a indultar ou comutar
       const semPena = dados.penaTotalDias === 0;
@@ -2778,8 +3018,8 @@ video {
       }
 
       return {
-        decretoKey, decreto, dataBaseDecreto,
-        projetado, ajusteTempo, diasCorridos, diasCumpridosNaDataBase,
+        decretoKey, decreto, dataBaseDecreto, reincidente,
+        projetado, ajusteTempo, diasCorridos, diasCumpridosNaDataBase, cortes: entre.cortes,
         semPena, delitosFora: dados.delitosFora,
         penaTotalDias: dados.penaTotalDias,
         penaImpTempo: { anos: dados.anosImp, meses: dados.mesesImp, dias: dados.diasImp },
@@ -2805,6 +3045,9 @@ video {
       if (!dataGeracaoInput) { mostrarErro('Informe a data de geração do relatório SEEU.'); return; }
       const dataGeracao = new Date(dataGeracaoInput + 'T00:00:00');
 
+      const invertida = interrupcoes.findIndex(i => i.suspende && lerData(i.inicio) && lerData(i.fim) && lerData(i.fim) < lerData(i.inicio));
+      if (invertida >= 0) { mostrarErro(`Interrupção ${invertida+1}: o reinício (${interrupcoes[invertida].fim}) é anterior à interrupção (${interrupcoes[invertida].inicio}).`); return; }
+
       const decretoOpcao = document.getElementById('decreto').value;
       const decretosParaAnalisar = decretoOpcao === 'todos' ? Object.keys(DECRETOS) : [decretoOpcao];
 
@@ -2819,7 +3062,6 @@ video {
         document.getElementById('cumprida-meses').value,
         document.getElementById('cumprida-dias').value
       );
-      const reincidente = document.getElementById('reincidente').checked;
       const tipoBeneficio = getTipoBeneficio();
 
       // Somar penas
@@ -2901,7 +3143,7 @@ video {
         const imp = converterParaTempo(impDias);
         const comum = converterParaTempo(Math.max(0, totalDias - impDias));
         return {
-          dataGeracao, diasCumpridosNoRelatorio, reincidente, tipoBeneficio,
+          dataGeracao, diasCumpridosNoRelatorio, reincidente: ehReincidente(k), tipoBeneficio,
           anosImp: imp.anos, mesesImp: imp.meses, diasImp: imp.dias,
           pcbAnos: comum.anos, pcbMeses: comum.meses, pcbDias: comum.dias,
           penaTotalDias: totalDias, delitosFora,
@@ -2927,6 +3169,12 @@ video {
       const dataAtual = new Date();
       const nomeBeneficio = tipoBeneficio === 'INDULTO' ? 'Indulto' : 'Comutação';
       const dataBr = (d) => d.toLocaleDateString('pt-BR');
+      // Condição em cada decreto analisado (art. 14)
+      const anosReinc = resultados.filter(r => r.reincidente).map(r => r.decretoKey);
+      const anosPrim = resultados.filter(r => !r.reincidente).map(r => r.decretoKey);
+      const condicaoTexto = anosReinc.length === 0 ? 'Primário' : anosPrim.length === 0 ? 'Reincidente'
+        : `Primário em 25/12/${listar(anosPrim)}; reincidente em 25/12/${listar(anosReinc)}`;
+      const motivoDe = (c) => c.motivo ? ` (${esc(c.motivo.toLowerCase())})` : '';
 
       document.getElementById('resultado-content').innerHTML = `
         <div class="no-print mb-4 empty:hidden">${avisoDeConferencia()}</div>
@@ -2959,11 +3207,11 @@ video {
               <p><span class="text-ink-500">Nome:</span> <strong>${nome}</strong></p>
               ${rg ? `<p><span class="text-ink-500">RG:</span> <strong>${rg}</strong></p>` : ''}
               <p><span class="text-ink-500">Pena Total (SEEU):</span> <strong>${fmt(penaTotalTempo)}</strong></p>
-              <p><span class="text-ink-500">Condição:</span> <strong>${reincidente?'Reincidente':'Primário'}</strong></p>
+              <p><span class="text-ink-500">Condição:</span> <strong>${condicaoTexto}</strong></p>
             </div>
             <div class="mt-3 bg-brand-50 border border-brand-200 rounded-lg p-3 text-xs text-ink-600">
               <strong>Metodologia:</strong> Relatório SEEU gerado em ${dataGeracao.toLocaleDateString('pt-BR')} (pena cumprida: ${fmt(cumpridoRelatorioTempo)}).
-              Pena cumprida levada a 25/12 de cada decreto em anos, meses e dias de calendário: retroage se o relatório é posterior à data e projeta se é anterior.
+              Pena cumprida levada a 25/12 de cada decreto em anos, meses e dias de calendário: retroage se o relatório é posterior à data e projeta se é anterior${resultados.some(r => r.cortes.length > 0) ? ', sem computar os períodos de interrupção do cumprimento' : ''}.
               Penas e frações contadas em ano de 360 dias e mês de 30.
             </div>
           </div>
@@ -3031,7 +3279,15 @@ video {
             <h2 class="tom-texto text-lg font-bold mb-3 font-serif border-b border-brand-200 pb-2">
               IV${decretosParaAnalisar.length>1?'abcdefgh'[idx]:''}. Memória de Cálculo — Decreto nº ${r.decreto.numero}
             </h2>
-            <p class="junto text-xs text-ink-500 mb-3">Data de referência: <strong>${dataBr(r.dataBaseDecreto)}</strong> · ${r.projetado?'Projeção: +':'Retroatividade: −'}${fmt(r.ajusteTempo)} (${r.diasCorridos} dia${r.diasCorridos!==1?'s':''}) · Pena cumprida em ${dataBr(r.dataBaseDecreto)}${r.projetado?' (projetada)':''}: <strong>${fmt(r.cumpridoDataBaseTempo)}</strong></p>
+            <p class="junto text-xs text-ink-500 mb-3">Data de referência: <strong>${dataBr(r.dataBaseDecreto)}</strong> · ${r.projetado?'Projeção: +':'Retroatividade: −'}${fmt(r.ajusteTempo)} (${r.diasCorridos} dia${r.diasCorridos!==1?'s':''}${r.cortes.length>0?' de cumprimento':''}) · Pena cumprida em ${dataBr(r.dataBaseDecreto)}${r.projetado?' (projetada)':''}: <strong>${fmt(r.cumpridoDataBaseTempo)}</strong></p>
+
+            ${r.cortes.length > 0 ? `<div class="nao-quebrar bg-jade-50 border border-jade-200 rounded-lg p-3 mb-3 text-sm">
+              <p class="text-xs font-semibold text-jade-800 uppercase mb-1">Interrupção do cumprimento</p>
+              ${r.cortes.map(c=>`<p class="text-xs text-ink-700 ml-2">• ${c.fim ? `De ${c.inicio} a ${c.fim}` : `Desde ${c.inicio}, em aberto`}${motivoDe(c)}</p>`).join('')}
+              <p class="text-xs text-ink-600 mt-1">${r.projetado
+                ? `Esse período não é pena cumprida e não se soma. De ${dataBr(dataGeracao)} a ${dataBr(r.dataBaseDecreto)}, somam-se <strong>${fmt(r.ajusteTempo)}</strong>.`
+                : `Esse período não foi pena cumprida e não se desconta. Entre ${dataBr(r.dataBaseDecreto)} e ${dataBr(dataGeracao)}, descontam-se <strong>${fmt(r.ajusteTempo)}</strong> de pena efetivamente cumprida.`}</p>
+            </div>` : ''}
 
             ${r.delitosFora.length > 0 ? `<div class="nao-quebrar bg-lima-50 border border-lima-300 rounded-lg p-3 mb-3 text-sm">
               <p class="text-xs font-semibold text-lima-800 uppercase mb-1">Fora da soma deste decreto (Art. 7º, caput)</p>
@@ -3115,7 +3371,7 @@ video {
             ` : ''}
 
             ${converterParaDias(r.penaComumTempo.anos, r.penaComumTempo.meses, r.penaComumTempo.dias) > 0 ? `<div class="nao-quebrar bg-folha-50 border border-folha-200 rounded-lg p-3 mb-3 text-sm">
-              <p class="text-xs font-semibold text-folha-700 uppercase mb-1">Carga Comum (${reincidente?'Reincidente':'Primário'})</p>
+              <p class="text-xs font-semibold text-folha-700 uppercase mb-1">Carga Comum (${r.reincidente?'Reincidente':'Primário'})</p>
               <p>Pena Comum Base: <strong>${fmt(r.penaComumTempo)}</strong></p>
               <p>Fração de ${nomeBeneficio} (${r.fracaoNaoImpTexto}): <strong>${fmt({anos:r.reqNaoImpCalc.anos,meses:r.reqNaoImpCalc.meses,dias:r.reqNaoImpCalc.dias})}</strong></p>
             </div>` : ''}
@@ -3172,7 +3428,7 @@ video {
                 ${r.projetado && !r.semPena ? `
                   <div class="nao-quebrar mt-3 bg-lima-50 rounded-lg border border-lima-300 p-3">
                     <p class="text-xs font-semibold text-lima-800 uppercase mb-1">Resultado projetado</p>
-                    <p class="text-sm text-ink-700">O relatório do SEEU é de ${dataBr(dataGeracao)}, anterior a ${dataBr(r.dataBaseDecreto)}. A conta soma ${fmtLongo(r.ajusteTempo)} à pena cumprida e pressupõe cumprimento contínuo até lá. Confirme com relatório emitido a partir de ${dataBr(r.dataBaseDecreto)}.</p>
+                    <p class="text-sm text-ink-700">O relatório do SEEU é de ${dataBr(dataGeracao)}, anterior a ${dataBr(r.dataBaseDecreto)}. ${r.diasCorridos === 0 ? 'Como o cumprimento está interrompido, a conta não soma nenhum dia à pena cumprida.' : `A conta soma ${fmtLongo(r.ajusteTempo)} à pena cumprida e pressupõe cumprimento contínuo até lá.`} Confirme com relatório emitido a partir de ${dataBr(r.dataBaseDecreto)}.</p>
                   </div>
                 ` : ''}
 
@@ -3245,7 +3501,8 @@ video {
         margin: margem,
         filename: nomeArquivo,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, width: larguraUtil },
+        // scrollX/scrollY zerados: com a página rolada, o relatório saía deslocado e perdia o final
+        html2canvas: { scale: 2, useCORS: true, width: larguraUtil, scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         // Três decretos ocupam mais páginas: não partir o bloco de cada decreto, quadros, linhas e títulos
         pagebreak: { mode: ['css', 'legacy'], avoid: ['.bloco-inteiro', '.nao-quebrar', 'tr', 'h2'] }
@@ -3275,7 +3532,10 @@ video {
       document.getElementById('cumprida-anos').value = 0;
       document.getElementById('cumprida-meses').value = 0;
       document.getElementById('cumprida-dias').value = 0;
-      document.getElementById('reincidente').checked = false;
+      marcarReincidencia(false);
+      document.getElementById('info-reincidencia').textContent = 'Afere-se em 25/12 de cada decreto (art. 14).';
+      interrupcoes = []; avisoInterrupcoes = '';
+      renderizarInterrupcoes();
       document.getElementById('falta-grave-2024').checked = false;
       document.getElementById('falta-grave-2025').checked = false;
       document.getElementById('falta-grave-2026').checked = false;
@@ -3375,7 +3635,8 @@ video {
           penaTotalSEEUOriginal = converterParaTempo(totalSEEUDias + somaExtintosDias);
         }
 
-        renderizarProcessos();
+        const resumoReincidencia = aplicarReincidenciaDoSEEU(); // também redesenha os processos
+        const resumoInterrupcoes = aplicarInterrupcoesDoSEEU(dados);
         atualizarInfoPenas();
 
         const qtdP = dados.processos.length;
@@ -3387,7 +3648,12 @@ video {
           <strong>✓ Extração concluída</strong><br>
           <span class="text-xs">${qtdP} processo(s) · ${qtdD} delito(s) · ${qtdI} impeditivo(s) · ${qtdE} extinto(s)</span><br>
           <span class="text-[11px] text-folha-600">Verifique os dados e clique em "Calcular Elegibilidade"</span>
-          ${avisoDeConferencia().replace('class="aviso-conferencia', 'class="aviso-conferencia mt-3') || '<br><span class="text-[11px] text-folha-600">✓ Penas conferidas: os delitos somam a pena de cada processo</span>'}
+          ${avisoDeConferencia().replace('class="aviso-conferencia', 'class="aviso-conferencia mt-3')}
+          <ul class="mt-2 space-y-0.5 text-[11px] text-folha-700">
+            ${processos.some(p => !p.isExtinto && diferencaDoProcesso(p) !== 0) ? '' : '<li>✓ Penas: os delitos somam a pena de cada processo.</li>'}
+            <li>${resumoReincidencia.startsWith('⚠️') ? '' : '✓ '}${resumoReincidencia}</li>
+            ${resumoInterrupcoes ? `<li>✓ ${resumoInterrupcoes}</li>` : ''}
+          </ul>
         `);
       } catch (error) {
         console.error('Erro:', error);
