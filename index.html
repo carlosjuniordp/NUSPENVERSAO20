@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#154c2d">
   <title>NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</title>
   <!--
+    ATUALIZAÇÃO DE 25/12/2026
+      - Delito omitido na leitura do PDF: o leitor só aceitava letras no nome do delito. "Corrupção de menores de 18 anos"
+        (art. 244-B do ECA, impeditivo pelo art. 1º, XIII) tem número, e a usura do art. 4º da Lei 1.521/51 tem vírgula.
+        Agora o delito é localizado pelo rótulo "Artigo da Lei:", qualquer que seja o nome (localizarDelitos).
+      - Lei 10.826, art. 16, caput: o texto antigo, "uso proibido ou restrito", era lido como uso proibido e saía impeditivo.
+      - Conferência: se a soma dos delitos não bate com a pena do processo, ou a dos processos fica abaixo do total do SEEU,
+        o app avisa na leitura do PDF e acima do relatório. O aviso não sai na impressão nem no PDF.
     ATUALIZAÇÃO DE 24/12/2026
       - Valor da comutação: 1/5 da pena cumprida quando ela supera o remanescente (art. 13, § 1º); havendo impeditivo, 1/5 da
         pena dos crimes não impeditivos. Antes era sempre 1/5 do remanescente total. A redução nunca passa do que falta cumprir.
@@ -164,7 +171,7 @@
     <p class="text-center text-[11px] text-ink-500 mb-5 leading-relaxed">
       App criado em 30/12/25 pelo Defensor Público (DPERJ) <strong class="text-brand-800">Carlos Alberto de F. e Silva Jr.</strong><br>
       Para utilização pelos Defensores Públicos (DPGE/RJ) e pessoal de apoio.<br>
-      Atualizado em 24/12/26 com o Decreto nº 13.218/2026.
+      Atualizado em 25/12/26 com o Decreto nº 13.218/2026.
     </p>
 
     <!-- ======== FORM SECTION ======== -->
@@ -548,6 +555,9 @@
       return { anos: a, meses: m, dias: d, totalDias: resultadoDias };
     }
 
+    // Texto vindo do PDF ou digitado, seguro para entrar no HTML
+    const esc = (t) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
     function mostrarErro(msg) {
       const el = document.getElementById('error-msg');
       el.innerHTML = msg; el.classList.remove('hidden');
@@ -592,6 +602,9 @@
     // ==========================================
     // CLASSIFICAÇÃO DE CRIMES IMPEDITIVOS (Art. 1º)
     // ==========================================
+    // Lei 10.826, art. 16: "uso proibido ou restrito" é o texto antigo do caput, não a figura hedionda do § 2º
+    const USO_PROIBIDO = /uso\s*proibido(?!\s*ou\s*(?:de\s*uso\s*)?restrito)/i;
+
     function isImpeditivo(artigo, descricao, lei, anos=0, meses=0, dias=0, dataFato='') {
       const texto = (artigo + ' ' + descricao + ' ' + lei).toLowerCase();
       const penaMeses = (parseInt(anos)||0) * 12 + (parseInt(meses)||0);
@@ -704,7 +717,7 @@
       // Art. 17 e Art. 18 = HEDIONDOS = IMPEDITIVOS
       // Arts. 12-15 = NAO impeditivos
       if (/art\.?\s*16\b/i.test(artigo) && /10\.?826|desarmamento/i.test(texto)) {
-        const temParag2Art16 = /§\s*2[º°]|uso\s*proibido/i.test(texto);
+        const temParag2Art16 = /§\s*2[º°]/i.test(texto) || USO_PROIBIDO.test(texto);
         const temFracaoHediondaArt16 = /40%|50%|hediondo/i.test(texto);
         if (temParag2Art16 || temFracaoHediondaArt16) {
           console.log('Art.16 §2 uso proibido -> IMPEDITIVO');
@@ -804,9 +817,32 @@
       return textoCompleto;
     }
 
+    // Delitos de um processo. No SEEU, todo delito traz o rótulo "Artigo da Lei:" logo depois do artigo e do nome:
+    //   "ART 244-B: Corrupção de menores de 18 anos Artigo da Lei: Lei: 8069/90 - Estatuto da criança e do adolescente"
+    // O nome não é filtrado: pode ter número, vírgula, hífen, parênteses ou aspas. Exigir só letras fazia o delito sumir.
+    function localizarDelitos(secao) {
+      const delitos = [];
+      let inicio = 0;
+      for (const rotulo of secao.matchAll(/Artigo\s+da\s+Lei:\s*(?:Lei:\s*)?(\d[\d.]*\/\d+)?/gi)) {
+        const trecho = secao.substring(inicio, rotulo.index);
+        // Vale o último "ART n:" antes do rótulo: antes dele podem vir a observação do processo e o texto do delito anterior.
+        // O número pode vir com letra: 121-A, 147-A, 217-A, 244-B ("CAPUT" não é letra de artigo).
+        const cabecalho = [...trecho.matchAll(/\bART\s+(\d+)\s*[º°]?(?:\s*-?\s*([A-Z])(?![A-Za-zÀ-ÿ]))?\s*:\s*/g)].pop()
+          || [...trecho.matchAll(/\bART\s+(\d+)(?:-?([A-Z])(?![A-Za-zÀ-ÿ]))?\s*[º°]?\s*[-:]?\s*/gi)].pop();
+        delitos.push({
+          index: inicio + (cabecalho ? cabecalho.index : trecho.length),
+          artigo: cabecalho ? `ART ${cabecalho[1]}${cabecalho[2] ? '-' + cabecalho[2].toUpperCase() : ''}` : '',
+          descricao: cabecalho ? trecho.substring(cabecalho.index + cabecalho[0].length).trim() : '(artigo não identificado no PDF)',
+          lei: rotulo[1] || ''
+        });
+        inicio = rotulo.index + rotulo[0].length;
+      }
+      return delitos;
+    }
+
     function parsearPDF(textoOriginal) {
       const texto = textoOriginal.replace(/\s+/g, ' ').trim();
-      console.log('=== PARSER V10 (Decreto 13.218/2026) ===');
+      console.log('=== PARSER V11 (Decreto 13.218/2026) ===');
       console.log('Texto normalizado:', texto.length, 'chars');
 
       const dados = {
@@ -875,9 +911,7 @@
           : { anos: 0, meses: 0, dias: 0 };
 
         // DELITOS
-        // O número pode vir com letra: 121-A, 147-A, 217-A, 288-A ("CAPUT" não é letra de artigo)
-        const delitoRegex = /ART\s+(\d+(?:-?[A-Z](?![A-Za-zÀ-ÿ])|\s-\s?[A-Z](?=\s*[-:]))?)\s*[-:]?\s*([A-Za-zÀ-ÿ\s:]+?)\s*Artigo\s+da\s+Lei:\s*Lei:\s*(\d+\/\d+)/gi;
-        const delitosTemp = [...secaoProc.matchAll(delitoRegex)];
+        const delitosTemp = localizarDelitos(secaoProc);
 
         // Penas - formato SEEU: "Pena Imposta: X ano(s), Y mês(es) e Z dia(s)"
         const penaRegex = /Pena\s+Imposta:\s*(\d+)\s*ano\(s\)\s*,?\s*(\d+)\s*mês\(es\)\s*(?:e\s+)?(\d+)\s*dia\(s\)/gi;
@@ -886,9 +920,7 @@
         const delitos = [];
         for (let j = 0; j < delitosTemp.length; j++) {
           const del = delitosTemp[j];
-          const artigo = 'ART ' + del[1].replace(/\s*-?\s*([A-Z])$/i, '-$1').toUpperCase();
-          const descricao = del[2].trim();
-          const lei = del[3];
+          const { artigo, descricao, lei } = del;
 
           const fimSecaoDelito = delitosTemp[j+1] ? delitosTemp[j+1].index : secaoProc.length;
           const secaoDelito = secaoProc.substring(del.index, fimSecaoDelito);
@@ -928,7 +960,7 @@
           if (temArmaFogo && !temParag2A) descricaoEnriquecida += ' (arma de fogo)';
           if (temParag4) descricaoEnriquecida += ' §4º (privilegiado)';
           // Para art. 121: enriquecer com §2º se detectado
-          if (/121/.test(del[1]) && temParag2 && !/§\s*2/.test(descricaoEnriquecida)) {
+          if (/121/.test(artigo) && temParag2 && !/§\s*2/.test(descricaoEnriquecida)) {
             // Detectar feminicídio (§2º, VI) especificamente
             const temFeminicidio = /§\s*2º?,?\s*VI|sexo\s*feminino|femin[ií]c[ií]dio/i.test(secaoDelito);
             if (temFeminicidio) {
@@ -938,8 +970,8 @@
             }
           }
           // Para art. 16 Lei 10.826: enriquecer
-          if (/^16$/.test(del[1]) && /10\.?826|desarmamento/i.test(lei)) {
-            const temUsoProibido = /uso\s*proibido|§\s*2[º°]/i.test(secaoDelito);
+          if (artigo === 'ART 16' && /10\.?826|desarmamento/i.test(lei)) {
+            const temUsoProibido = /§\s*2[º°]/i.test(secaoDelito) || USO_PROIBIDO.test(secaoDelito);
             const temUsoRestrito = /uso\s*restrito/i.test(secaoDelito);
             if (temUsoProibido) {
               descricaoEnriquecida += ' §2º (uso proibido - HEDIONDO)';
@@ -994,6 +1026,37 @@
     // ==========================================
     // INTERFACE - RENDERIZAÇÃO DE PROCESSOS
     // ==========================================
+    // Soma dos delitos menos a pena do processo, em dias. No SEEU as duas coincidem: diferença é sinal de delito não lido.
+    function diferencaDoProcesso(p) {
+      const t = p.penaTotalProcesso || {};
+      return p.delitos.reduce((acc, d) => acc + converterParaDias(d.anos, d.meses, d.dias), 0)
+        - converterParaDias(t.anos||0, t.meses||0, t.dias||0);
+    }
+
+    // Aviso de tela (não sai no relatório): impede que um delito ou processo falte sem ninguém notar
+    function avisoDeConferencia() {
+      const itens = [];
+      const tempo = (dias) => `<strong>${fmt(converterParaTempo(Math.abs(dias)))}</strong>`;
+      let somaAtivos = 0;
+      processos.forEach((p, i) => {
+        if (p.isExtinto) return;
+        const t = p.penaTotalProcesso || {};
+        const pena = converterParaDias(t.anos||0, t.meses||0, t.dias||0);
+        const dif = diferencaDoProcesso(p);
+        somaAtivos += pena;
+        if (dif !== 0) itens.push(`Proc. ${i+1}${p.numero ? ` (${esc(p.numero)})` : ''}: os delitos somam ${tempo(pena + dif)} e a pena do processo é ${tempo(pena)}. ${dif < 0
+          ? `Faltam ${tempo(dif)}: confira se há delito que não foi lido.`
+          : `Sobram ${tempo(dif)}: confira se há delito extinto, comutação ou unificação.`}`);
+      });
+      const total = converterParaDias(document.getElementById('pena-total-anos').value, document.getElementById('pena-total-meses').value, document.getElementById('pena-total-dias').value);
+      if (somaAtivos < total) itens.push(`Os processos somam ${tempo(somaAtivos)}, menos que a Pena Total Imposta (${tempo(total)}): confira se falta algum processo.`);
+      return itens.length === 0 ? '' : `
+        <div class="aviso-conferencia bg-white border border-red-300 border-l-4 border-l-red-600 rounded-lg p-3 text-sm text-red-800">
+          <p class="font-bold mb-1">⚠️ Confira com o PDF do SEEU: a soma das penas não bate</p>
+          <ul class="list-disc pl-5 space-y-1 text-xs">${itens.map(t => `<li>${t}</li>`).join('')}</ul>
+        </div>`;
+    }
+
     function renderizarProcessos() {
       const container = document.getElementById('processos-container');
       container.innerHTML = '';
@@ -1008,8 +1071,7 @@
           proc.penaTotalProcesso = { anos: s.anos, meses: s.meses, dias: s.dias };
         }
 
-        const penaTotalProcAtual = converterParaDias(proc.penaTotalProcesso?.anos||0, proc.penaTotalProcesso?.meses||0, proc.penaTotalProcesso?.dias||0);
-        const somaBate = Math.abs(somaDelitos - penaTotalProcAtual) <= 30;
+        const somaBate = diferencaDoProcesso(proc) === 0;
 
         const html = `
           <div class="rounded-xl border ${proc.isExtinto ? 'bg-ink-50 border-ink-200 opacity-60' : 'bg-white border-agua-200'} overflow-hidden card-hover">
@@ -1064,13 +1126,13 @@
                 ${proc.delitos.map((del, dIndex) => `
                   <div class="p-3 rounded-lg border-l-[3px] ${del.isImpeditivo ? 'border-l-red-600 bg-red-50/60 border-red-200' : 'border-l-folha-600 bg-folha-50/70 border-folha-200'} border">
                     <div class="grid grid-cols-2 gap-2 mb-2">
-                      <input type="text" value="${del.artigo||''}" onchange="atualizarDelito(${pIndex},${dIndex},'artigo',this.value)"
+                      <input type="text" value="${esc(del.artigo)}" onchange="atualizarDelito(${pIndex},${dIndex},'artigo',this.value)"
                         class="px-2.5 py-1.5 border border-brand-200 rounded-lg text-xs" placeholder="Artigo (ex: ART 157)">
-                      <input type="text" value="${del.descricao||''}" onchange="atualizarDelito(${pIndex},${dIndex},'descricao',this.value)"
+                      <input type="text" value="${esc(del.descricao)}" onchange="atualizarDelito(${pIndex},${dIndex},'descricao',this.value)"
                         class="px-2.5 py-1.5 border border-brand-200 rounded-lg text-xs" placeholder="Descrição">
                     </div>
                     <div class="mb-2">
-                      <input type="text" value="${del.lei||''}" onchange="atualizarDelito(${pIndex},${dIndex},'lei',this.value)"
+                      <input type="text" value="${esc(del.lei)}" onchange="atualizarDelito(${pIndex},${dIndex},'lei',this.value)"
                         class="w-full px-2.5 py-1.5 border border-brand-200 rounded-lg text-xs" placeholder="Lei (ex: 11343/06)">
                     </div>
                     <div class="mb-2">
@@ -1668,6 +1730,7 @@
       const dataBr = (d) => d.toLocaleDateString('pt-BR');
 
       document.getElementById('resultado-content').innerHTML = `
+        <div class="no-print mb-4 empty:hidden">${avisoDeConferencia()}</div>
         <div id="relatorio-para-impressao" class="font-sans" style="font-family:'DM Sans',system-ui,sans-serif">
           <!-- Botões -->
           <div class="flex justify-between mb-4 no-print">
@@ -1747,7 +1810,7 @@
                   </div>
                   <span class="tag ${temImp?'tag-red':'tag-folha'}">${temImp?'Impeditivo':'Comum'}</span>
                 </div>
-                ${p.delitos.map(d=>`<p class="text-xs text-ink-600 ml-2">• ${d.artigo} ${d.descricao}${d.lei?' (Lei '+d.lei+')':''}${d.dataFato?' [Fato: '+d.dataFato+']':''} — ${d.anos}a ${d.meses}m ${d.dias}d — <span class="${d.isImpeditivo?'text-red-600':'text-folha-600'} font-medium">${d.isImpeditivo?'Impeditivo':'Comum'}</span></p>`).join('')}
+                ${p.delitos.map(d=>`<p class="text-xs text-ink-600 ml-2">• ${esc(d.artigo)} ${esc(d.descricao)}${d.lei?' (Lei '+esc(d.lei)+')':''}${d.dataFato?' [Fato: '+d.dataFato+']':''} — ${d.anos}a ${d.meses}m ${d.dias}d — <span class="${d.isImpeditivo?'text-red-600':'text-folha-600'} font-medium">${d.isImpeditivo?'Impeditivo':'Comum'}</span></p>`).join('')}
                 <p class="text-xs text-ink-400 mt-1">Pena ativa: <strong>${fmt(somaTempo)}</strong></p>
               </div>`;
             }).join('')}
@@ -1774,7 +1837,7 @@
             ${r.delitosFora.length > 0 ? `<div class="nao-quebrar bg-lima-50 border border-lima-300 rounded-lg p-3 mb-3 text-sm">
               <p class="text-xs font-semibold text-lima-800 uppercase mb-1">Fora da soma deste decreto (Art. 7º, caput)</p>
               <p class="text-xs text-ink-600 mb-1">As penas se somam até ${dataBr(r.dataBaseDecreto)}. ${r.delitosFora.length>1?'Estes delitos são posteriores':'Este delito é posterior'} à data de referência:</p>
-              ${r.delitosFora.map(d=>`<p class="text-xs text-ink-700 ml-2">• ${d.artigo} ${d.descricao}${d.lei?' (Lei '+d.lei+')':''} — ${d.dataFato?'fato em '+d.dataFato:'crime criado por lei posterior'} — ${fmt({anos:d.anos,meses:d.meses,dias:d.dias})}</p>`).join('')}
+              ${r.delitosFora.map(d=>`<p class="text-xs text-ink-700 ml-2">• ${esc(d.artigo)} ${esc(d.descricao)}${d.lei?' (Lei '+esc(d.lei)+')':''} — ${d.dataFato?'fato em '+d.dataFato:'crime criado por lei posterior'} — ${fmt({anos:d.anos,meses:d.meses,dias:d.dias})}</p>`).join('')}
               <p class="text-xs text-ink-600 mt-1">Pena total considerada neste decreto: <strong>${fmt(converterParaTempo(r.penaTotalDias))}</strong></p>
             </div>` : ''}
 
@@ -1810,7 +1873,7 @@
                   ${r.travaAutonoma.detalhes.map((det, idx) => `
                     <tr class="border-b border-lima-100/60 ${det.ehUltimo?'bg-lima-100/40':''}">
                       <td class="py-1 pr-2 font-semibold text-ink-500">${idx+1}${det.ehUltimo?'<span class="text-[9px] text-lima-700 ml-1">(marco)</span>':''}</td>
-                      <td class="py-1 pr-2">${det.delito}</td>
+                      <td class="py-1 pr-2">${esc(det.delito)}</td>
                       <td class="py-1 pr-2">${det.dataInicio}</td>
                       <td class="py-1 pr-2">${fmt(det.penaDelito)}</td>
                       <td class="py-1 pr-2">${det.erro ? '—' : fmt({anos:det.requisitoDelito.anos,meses:det.requisitoDelito.meses,dias:det.requisitoDelito.dias})}</td>
@@ -2125,6 +2188,7 @@
           <strong>✓ Extração concluída</strong><br>
           <span class="text-xs">${qtdP} processo(s) · ${qtdD} delito(s) · ${qtdI} impeditivo(s) · ${qtdE} extinto(s)</span><br>
           <span class="text-[11px] text-folha-600">Verifique os dados e clique em "Calcular Elegibilidade"</span>
+          ${avisoDeConferencia().replace('class="aviso-conferencia', 'class="aviso-conferencia mt-3') || '<br><span class="text-[11px] text-folha-600">✓ Penas conferidas: os delitos somam a pena de cada processo</span>'}
         `);
       } catch (error) {
         console.error('Erro:', error);
