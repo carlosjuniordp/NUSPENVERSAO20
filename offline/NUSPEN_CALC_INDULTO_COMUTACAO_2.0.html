@@ -12,6 +12,10 @@
   <title>NUSPEN/RJ CALC INDULTO/COMUTAÇÃO</title>
   <!--
     ATUALIZAÇÃO DE 25/12/2026
+      - Faltas graves: lidas do quadro de incidentes do SEEU. Marca o decreto em que a falta homologada foi cometida nos 12 meses
+        até 25/12, salvo a posterior à publicação do decreto (art. 6º, parágrafo único). As caixas continuam editáveis.
+      - Pena cumprida: se for menor que o tempo de prisão do quadro de eventos, o app avisa na tela e aponta a prisão sem vínculo
+        com processo de fato anterior. O cálculo continua com o valor informado pelo SEEU.
       - Reincidência: lida do SEEU em cada delito e marcada por decreto, com os delitos até 25/12 do ano (art. 14). Antes a caixa
         era única, manual e valia para os três decretos.
       - Interrupções do cumprimento: lidas do quadro de eventos e conferidas com o "Total Interrupções" do SEEU. Ao levar a pena
@@ -1130,6 +1134,8 @@ video {
   padding-bottom: 0.5rem;
 }.pb-2\.5 {
   padding-bottom: 0.625rem;
+}.pl-4 {
+  padding-left: 1rem;
 }.pl-5 {
   padding-left: 1.25rem;
 }.pr-2 {
@@ -1403,7 +1409,7 @@ video {
     <p class="text-center text-[11px] text-ink-500 mb-5 leading-relaxed">
       App criado em 30/12/25 pelo Defensor Público (DPERJ) <strong class="text-brand-800">Carlos Alberto de F. e Silva Jr.</strong><br>
       Para utilização pelos Defensores Públicos (DPGE/RJ) e pessoal de apoio.<br>
-      Atualizado em 25/12/26 com o Decreto nº 13.218/2026.
+      Atualizado em 25/12/26, às 20h, com o Decreto nº 13.218/2026.
     </p>
 
     <!-- ======== FORM SECTION ======== -->
@@ -1601,7 +1607,7 @@ video {
               <p class="tom-texto text-[11px] font-bold mb-1">DECRETO 2024 — Período sem falta grave:</p>
               <p class="text-sm font-semibold text-ink-800">26/12/2023 a 25/12/2024</p>
               <label class="flex items-center gap-2 mt-2">
-                <input type="checkbox" id="falta-grave-2024" class="w-4 h-4 flex-shrink-0">
+                <input type="checkbox" id="falta-grave-2024" class="w-4 h-4 flex-shrink-0" onchange="avisosFaltas = []">
                 <span class="text-xs text-red-700 font-medium">Houve falta grave neste período</span>
               </label>
             </div>
@@ -1609,7 +1615,7 @@ video {
               <p class="tom-texto text-[11px] font-bold mb-1">DECRETO 2025 — Período sem falta grave:</p>
               <p class="text-sm font-semibold text-ink-800">26/12/2024 a 25/12/2025</p>
               <label class="flex items-center gap-2 mt-2">
-                <input type="checkbox" id="falta-grave-2025" class="w-4 h-4 flex-shrink-0">
+                <input type="checkbox" id="falta-grave-2025" class="w-4 h-4 flex-shrink-0" onchange="avisosFaltas = []">
                 <span class="text-xs text-red-700 font-medium">Houve falta grave neste período</span>
               </label>
             </div>
@@ -1617,11 +1623,12 @@ video {
               <p class="tom-texto text-[11px] font-bold mb-1">DECRETO 2026 — Período sem falta grave:</p>
               <p class="text-sm font-semibold text-ink-800">26/12/2025 a 25/12/2026</p>
               <label class="flex items-center gap-2 mt-2">
-                <input type="checkbox" id="falta-grave-2026" class="w-4 h-4 flex-shrink-0">
+                <input type="checkbox" id="falta-grave-2026" class="w-4 h-4 flex-shrink-0" onchange="avisosFaltas = []">
                 <span class="text-xs text-red-700 font-medium">Houve falta grave neste período</span>
               </label>
             </div>
           </div>
+          <div id="info-faltas" class="text-[11px] text-ink-500 leading-relaxed px-1">As faltas graves homologadas são lidas do quadro de incidentes do SEEU.</div>
         </div>
       </section>
 
@@ -1673,9 +1680,9 @@ video {
     // "falta-grave-AAAA" no formulário e nova classe .dAAAA (tom de verde) no <style>.
     // ==========================================
     const DECRETOS = {
-      '2024': { numero: '12.338/2024', dataBase: new Date(2024, 11, 25), faltaDesde: '26/12/2023' },
-      '2025': { numero: '12.790/2025', dataBase: new Date(2025, 11, 25), faltaDesde: '26/12/2024' },
-      '2026': { numero: '13.218/2026', dataBase: new Date(2026, 11, 25), faltaDesde: '26/12/2025' }
+      '2024': { numero: '12.338/2024', dataBase: new Date(2024, 11, 25), publicacao: new Date(2024, 11, 23), faltaDesde: '26/12/2023' },
+      '2025': { numero: '12.790/2025', dataBase: new Date(2025, 11, 25), publicacao: new Date(2025, 11, 23), faltaDesde: '26/12/2024' },
+      '2026': { numero: '13.218/2026', dataBase: new Date(2026, 11, 25), publicacao: new Date(2026, 11, 23), faltaDesde: '26/12/2025' }
     };
 
     let processos = [];
@@ -2084,16 +2091,35 @@ video {
     // ==========================================
     // EXTRAÇÃO DE PDF - SEEU
     // ==========================================
+    // texto: na ordem interna do arquivo. linhas: na ordem em que aparecem na página.
     async function extrairTextoPDF(file) {
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      let textoCompleto = '';
+      let texto = '';
+      const linhas = [];
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
-        textoCompleto += content.items.map(item => item.str).join(' ') + '\n';
+        texto += content.items.map(item => item.str).join(' ') + '\n';
+        linhas.push(...linhasDaPagina(page, content.items));
       }
-      return textoCompleto;
+      return { texto, linhas };
+    }
+
+    // Linhas da página, de cima para baixo e da esquerda para a direita. A ordem interna do SEEU é outra: o valor vem antes
+    // do rótulo, e o quadro de incidentes não concedidos pode vir antes do que está acima dele.
+    function linhasDaPagina(page, itens) {
+      const folha = page.getViewport({ scale: 1 });
+      const linhas = [];
+      itens.filter(t => t.str.trim()).map(t => {
+        const [x, y] = folha.convertToViewportPoint(t.transform[4], t.transform[5]);
+        return { x, y, texto: t.str.trim() };
+      }).sort((a, b) => a.y - b.y).forEach(t => {
+        const linha = linhas[linhas.length - 1];
+        if (linha && t.y - linha.y <= 2) linha.partes.push(t);
+        else linhas.push({ y: t.y, partes: [t] });
+      });
+      return linhas.map(l => l.partes.sort((a, b) => a.x - b.x).map(t => t.texto).join(' '));
     }
 
     // Delitos de um processo. No SEEU, todo delito traz o rótulo "Artigo da Lei:" logo depois do artigo e do nome:
@@ -2119,20 +2145,53 @@ video {
       return delitos;
     }
 
-    // Eventos do cumprimento: "INTERRUPÇÃO 09/03/2023 Tipo: Data: Motivo: LIVRAMENTO CONDICIONAL" (valor antes do rótulo) ou
-    // "Tipo: INTERRUPÇÃO Motivo: LIVRAMENTO CONDICIONAL Data: 09/03/2023" (rótulo antes do valor)
+    // Eventos do cumprimento: "INTERRUPÇÃO 10/02/2020 Tipo: Data: Motivo: LIVRAMENTO CONDICIONAL" (valor antes do rótulo) ou
+    // "Tipo: INTERRUPÇÃO Motivo: LIVRAMENTO CONDICIONAL Data: 10/02/2020" (rótulo antes do valor)
     function lerEventos(texto) {
       const TIPO = '(PRISÃO\\s*\\/\\s*INÍCIO\\s+DE\\s+CUMPRIMENTO|INTERRUPÇÃO)', DATA = '(\\d{2}\\/\\d{2}\\/\\d{4})';
       const valorAntes = [...texto.matchAll(new RegExp(`${TIPO}\\s+${DATA}\\s+Tipo:\\s*Data:`, 'g'))];
       const rotuloAntes = [...texto.matchAll(new RegExp(`Tipo:\\s*${TIPO}\\s*Motivo:\\s*(.*?)\\s*Data:\\s*${DATA}`, 'g'))];
+      // "Processos Selecionados: 0000001-01.2020.8.19.0001, 0000002-02.2021.8.19.0001": processos a que a prisão está vinculada.
+      // O SEEU corta textos longos: lista que termina em vírgula está incompleta e não serve de prova da falta de vínculo.
+      const vinculos = (t) => {
+        const lista = (t.match(/^\s*Processos\s+Selecionados:\s*([\d.,\s-]+)/) || ['', ''])[1].trim();
+        return /[,.]$/.test(lista) ? [] : lista.match(/\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/g) || [];
+      };
       if (rotuloAntes.length > valorAntes.length) {
-        return rotuloAntes.map(m => ({ interrupcao: /^INTERRUP/.test(m[1]), motivo: m[2].slice(0, 80), data: m[3] }));
+        return rotuloAntes.map(m => ({ interrupcao: /^INTERRUP/.test(m[1]), motivo: m[2].slice(0, 80), data: m[3], processos: vinculos(texto.substring(m.index + m[0].length)) }));
       }
       return valorAntes.map((m, i) => {
         const cauda = texto.substring(m.index + m[0].length, valorAntes[i+1] ? valorAntes[i+1].index : m.index + m[0].length + 600);
         const motivo = cauda.match(/Motivo:\s*(.*?)\s*(?:Pág\.:|INCIDENTES\b|Tipo:|Fim do Relatório|$)/);
-        return { interrupcao: /^INTERRUP/.test(m[1]), motivo: motivo ? motivo[1].slice(0, 80) : '', data: m[2] };
+        return { interrupcao: /^INTERRUP/.test(m[1]), motivo: motivo ? motivo[1].slice(0, 80) : '', data: m[2], processos: vinculos(cauda) };
       });
+    }
+
+    // Faltas graves do quadro de incidentes, na ordem da página:
+    //   INCIDENTES CONCEDIDOS / Tipo: HOMOLOGAÇÃO DE FALTA GRAVE / Complemento: 10/02/2020 / Data Decisão: 15/06/2020 Data Referência: 10/02/2020
+    // Só está homologada a que consta de "INCIDENTES CONCEDIDOS". Devolve null se o PDF não traz o quadro.
+    function lerFaltasGraves(linhas) {
+      const texto = linhas.filter(l => !/Gerado\s+em:/.test(l)).join('\n');
+      const faltas = new Map();
+      let quadro = '';
+      for (const parte of texto.split(/(?=\bINCIDENTES\s+(?:N[ÃA]O|CONCEDIDOS|PENDENTES)\b|\bTipo:)/)) {
+        const titulo = parte.match(/^INCIDENTES\s+(\S+)/);
+        if (titulo) { quadro = titulo[1]; continue; }
+        if (!quadro) continue;
+        const campo = (rotulo) => (parte.match(new RegExp(`${rotulo}:\\s*([\\s\\S]*?)\\s*(?=Complemento:|Data Decisão:|Data Referência:|Processos Selecionados:|$)`)) || ['', ''])[1].replace(/\s+/g, ' ');
+        const tipo = campo('Tipo');
+        if (!/FALTA\s+GRAVE/i.test(tipo)) continue;
+        const datasEm = (t) => t.match(/\d{2}\/\d{2}\/\d{4}/g) || [];
+        const falta = {
+          tipo,
+          situacao: quadro === 'PENDENTES' ? 'pendente' : quadro !== 'CONCEDIDOS' ? 'negada'
+            : /^(HOMOLOGAÇÃO\s+D[EA]\s+)?FALTA\s+GRAVE(\s+HOMOLOGADA)?$/i.test(tipo) ? 'homologada' : 'outra',
+          datas: [...new Set([...datasEm(campo('Complemento')), ...datasEm(campo('Data Referência'))])], // da falta e, se for outra, a de referência
+          decisao: datasEm(campo('Data Decisão'))[0] || ''
+        };
+        faltas.set(JSON.stringify(falta), falta); // o mesmo incidente pode vir repetido
+      }
+      return quadro ? [...faltas.values()].sort((a, b) => (lerData(a.datas[0]) || 0) - (lerData(b.datas[0]) || 0)) : null;
     }
 
     // Registro de reincidência do delito no SEEU: true, false ou null (não lido).
@@ -2150,9 +2209,9 @@ video {
       return null;
     }
 
-    function parsearPDF(textoOriginal) {
+    function parsearPDF(textoOriginal, linhas = []) {
       const texto = textoOriginal.replace(/\s+/g, ' ').trim();
-      console.log('=== PARSER V12 (Decreto 13.218/2026) ===');
+      console.log('=== PARSER V13 (Decreto 13.218/2026) ===');
       console.log('Texto normalizado:', texto.length, 'chars');
 
       const dados = {
@@ -2161,6 +2220,7 @@ video {
         penaCumprida: { anos: 0, meses: 0, dias: 0 },
         dataGeracao: null,
         totalInterrupcoes: null, eventos: [], eventosNaoLidos: 0,
+        faltasGraves: lerFaltasGraves(linhas),
         processos: []
       };
 
@@ -2370,6 +2430,9 @@ video {
       const total = converterParaDias(document.getElementById('pena-total-anos').value, document.getElementById('pena-total-meses').value, document.getElementById('pena-total-dias').value);
       if (somaAtivos < total) itens.push(`Os processos somam ${tempo(somaAtivos)}, menos que a Pena Total Imposta (${tempo(total)}): confira se falta algum processo.`);
       if (avisoInterrupcoes) itens.push(avisoInterrupcoes);
+      const prisao = conferirPrisao();
+      if (prisao && prisao.menor && !prisao.extincaoExplica) itens.push(`O SEEU informa ${tempo(prisao.cumprida)} de pena cumprida, mas os eventos registram ${tempo(prisao.prisao)} de prisão: ${tempo(prisao.prisao - prisao.cumprida)} a mais. ${prisoesSemVinculo()} O cálculo segue o valor informado.`);
+      itens.push(...avisosFaltas);
       return itens.length === 0 ? '' : `
         <div class="aviso-conferencia bg-white border border-red-300 border-l-4 border-l-red-600 rounded-lg p-3 text-sm text-red-800">
           <p class="font-bold mb-1">⚠️ Confira com o PDF do SEEU: há dados que não batem</p>
@@ -2701,8 +2764,8 @@ video {
 
     // Pena cumprida entre duas datas (não conta a primeira, conta a última), sem os períodos de interrupção.
     // Cada trecho cumprido é medido em anos, meses e dias de calendário.
-    function tempoCumpridoEntre(de, ate) {
-      const cortes = interrupcoes.filter(i => i.suspende)
+    function tempoCumpridoEntre(de, ate, quais = interrupcoes.filter(i => i.suspende)) {
+      const cortes = quais
         .map(i => ({ inicio: i.inicio, fim: i.fim, motivo: i.motivo, ini: lerData(i.inicio), volta: lerData(i.fim) }))
         .filter(c => c.ini && c.ini <= ate && (!c.volta || (c.volta > c.ini && c.volta > somarDias(de, 1))))
         .sort((a, b) => a.ini - b.ini);
@@ -2806,6 +2869,110 @@ video {
     function atualizarInterrupcao(i, campo, valor) { interrupcoes[i][campo] = valor; avisoInterrupcoes = ''; }
     function adicionarInterrupcao() { interrupcoes.push({ inicio: '', fim: '', motivo: '', suspende: true }); renderizarInterrupcoes(); }
     function removerInterrupcao(i) { interrupcoes.splice(i, 1); avisoInterrupcoes = ''; renderizarInterrupcoes(); }
+
+    // ==========================================
+    // PENA CUMPRIDA E PRISÃO REGISTRADA NOS EVENTOS
+    // ==========================================
+    let prisoes = []; // cada "PRISÃO/INÍCIO DE CUMPRIMENTO" do SEEU: { data, processos vinculados }
+    const FOLGA_PRISAO = 15; // dias de diferença que a conversão entre dias, meses e anos pode causar
+
+    // Do primeiro início de cumprimento até a data do relatório, sem nenhuma interrupção: a pena cumprida não pode ser menor
+    // que isso, salvo se a pena total já foi alcançada. Tempo usado em pena já extinta também sai da pena cumprida.
+    function conferirPrisao() {
+      const gerado = lerData(document.getElementById('data-geracao').value);
+      const inicio = prisoes.map(p => lerData(p.data)).filter(Boolean).sort((a, b) => a - b)[0];
+      if (!gerado || !inicio || inicio > gerado) return null;
+      const campo = (nome) => converterParaDias(...['anos','meses','dias'].map(u => document.getElementById(`${nome}-${u}`).value));
+      const prisao = tempoCumpridoEntre(somarDias(inicio, -1), gerado, interrupcoes).dias;
+      const cumprida = campo('cumprida');
+      const extinta = processos.filter(p => p.isExtinto).reduce((s, p) => s + converterParaDias(p.penaTotalProcesso?.anos, p.penaTotalProcesso?.meses, p.penaTotalProcesso?.dias), 0);
+      return {
+        prisao, cumprida, extinta,
+        menor: Math.min(prisao, campo('pena-total')) - cumprida > FOLGA_PRISAO,
+        extincaoExplica: extinta > 0 && prisao - cumprida <= extinta + FOLGA_PRISAO
+      };
+    }
+
+    // Causa provável da diferença: prisão sem vínculo com processo ativo cujo fato já havia ocorrido
+    function prisoesSemVinculo() {
+      const casos = processos.filter(q => !q.isExtinto && q.numero).map(q => ({
+        numero: q.numero,
+        datas: prisoes.filter(p => p.processos.length > 0 && !p.processos.includes(q.numero)
+          && q.delitos.some(d => { const fato = lerData(d.dataFato); return fato && fato <= lerData(p.data); })).map(p => p.data)
+      })).filter(c => c.datas.length > 0);
+      if (casos.length === 0) return 'Confira se alguma prisão ficou sem vínculo com os processos.';
+      return casos.slice(0, 2).map(c => c.datas.length === 1
+        ? `A prisão de ${c.datas[0]} não está vinculada ao processo ${esc(c.numero)}, de fato anterior.`
+        : `As prisões de ${listar(c.datas)} não estão vinculadas ao processo ${esc(c.numero)}, de fato anterior.`).join(' ')
+        + (casos.length > 2 ? ' Há mais processos na mesma situação.' : '');
+    }
+
+    // Guarda as prisões lidas do PDF e devolve o resumo para a mensagem de leitura
+    function aplicarPrisoesDoSEEU(dados) {
+      prisoes = dados.eventosNaoLidos > 0 ? [] : (dados.eventos || []).filter(e => !e.interrupcao).map(e => ({ data: e.data, processos: e.processos || [] }));
+      const c = conferirPrisao();
+      const tempo = (dias) => fmt(converterParaTempo(dias));
+      return !c || (c.menor && !c.extincaoExplica) ? ''
+        : c.menor ? `ℹ️ Pena cumprida: menor que a prisão dos eventos (${tempo(c.prisao)}). A pena já extinta, de ${tempo(c.extinta)}, pode explicar a diferença.`
+        : `Pena cumprida: compatível com o tempo de prisão dos eventos (${tempo(c.prisao)}).`;
+    }
+
+    // ==========================================
+    // FALTAS GRAVES (art. 6º)
+    // ==========================================
+    let faltasGraves = []; // do quadro de incidentes do SEEU, por lerFaltasGraves()
+    let avisosFaltas = []; // faltas que dependem de conferência
+
+    // Decretos em cujo período de verificação a data cai: 12 meses até 25/12, menos o que vem depois da publicação do decreto,
+    // que não impede o benefício (parágrafo único)
+    function decretosDaFalta(dataBr) {
+      const d = lerData(dataBr);
+      return Object.keys(DECRETOS).filter(k => d >= lerData(DECRETOS[k].faltaDesde) && d <= DECRETOS[k].publicacao);
+    }
+    function faltasDoDecreto(k) {
+      return faltasGraves.filter(f => f.situacao === 'homologada' && f.datas.some(d => decretosDaFalta(d).includes(k)));
+    }
+    function textoDaFalta(f) { return f.datas[0] + (f.datas[1] ? `, com referência em ${f.datas[1]}` : ''); }
+
+    // Marca os decretos pelas faltas homologadas, lista o que foi lido e devolve o resumo para a mensagem de leitura
+    function aplicarFaltasDoSEEU(dados) {
+      const anos = Object.keys(DECRETOS);
+      const info = document.getElementById('info-faltas');
+      faltasGraves = dados.faltasGraves || [];
+      avisosFaltas = [];
+      anos.forEach(k => { document.getElementById(`falta-grave-${k}`).checked = faltasDoDecreto(k).length > 0; });
+      if (!dados.faltasGraves) {
+        info.textContent = 'O PDF não traz o quadro de incidentes do SEEU. Confira e marque, se houver falta grave.';
+        return '⚠️ Faltas graves: o PDF não traz o quadro de incidentes. Confira e marque, se houver.';
+      }
+      const da = (situacao) => faltasGraves.filter(f => f.situacao === situacao);
+      const comDecisao = (f) => textoDaFalta(f) + (f.decisao ? ` (decisão de ${f.decisao})` : '');
+      const homologadas = da('homologada'), semData = homologadas.filter(f => f.datas.length === 0);
+      const itens = [], fora = [];
+      homologadas.filter(f => f.datas.length > 0).forEach(f => {
+        const decretos = anos.filter(k => faltasDoDecreto(k).includes(f));
+        const depois = anos.find(k => f.datas.some(d => lerData(d) > DECRETOS[k].publicacao && lerData(d) <= DECRETOS[k].dataBase));
+        if (decretos.length > 0) itens.push(`<strong>${comDecisao(f)}</strong>: no período de ${listar(decretos)}.`);
+        else if (depois) itens.push(`${comDecisao(f)}: posterior à publicação do Decreto nº ${DECRETOS[depois].numero}, não impede o benefício.`);
+        else fora.push(comDecisao(f));
+        if (f.datas.length > 1 && f.datas.some(d => String(decretosDaFalta(d)) !== String(decretosDaFalta(f.datas[0])))) {
+          avisosFaltas.push(`A falta grave de ${f.datas[0]} tem data de referência em ${f.datas[1]}: confira em que período ela entra.`);
+        }
+      });
+      semData.forEach(f => avisosFaltas.push(`O SEEU traz falta grave homologada${f.decisao ? ` em ${f.decisao}` : ''} sem a data da falta: confira e marque o período, se for o caso.`));
+      da('outra').forEach(f => avisosFaltas.push(`O SEEU registra o incidente "${esc(f.tipo)}"${f.datas.length ? ` (${textoDaFalta(f)})` : ''}: confira o requisito comportamental.`));
+      if (fora.length > 0) itens.push(`Fora dos períodos: ${listar(fora)}.`);
+      [['pendente', 'Sem decisão, não marcada'], ['negada', 'Não homologada']].forEach(([situacao, rotulo]) => {
+        const lista = da(situacao).filter(f => f.datas.length > 0);
+        if (lista.length > 0) itens.push(`${rotulo}: ${listar(lista.map(textoDaFalta))}.`);
+      });
+      const n = homologadas.length, marcados = anos.filter(k => faltasDoDecreto(k).length > 0);
+      info.innerHTML = (n === 0 ? 'O SEEU não registra falta grave homologada.' : 'Faltas graves lidas do SEEU:')
+        + (itens.length > 0 ? `<ul class="list-disc pl-4 mt-0.5 space-y-0.5">${itens.map(t => `<li>${t}</li>`).join('')}</ul>` : '');
+      return semData.length > 0 ? `⚠️ Faltas graves: ${n} homologada${n>1?'s':''} no SEEU, ${semData.length} sem a data da falta. Confira e marque o período.`
+        : n === 0 ? 'Faltas graves: o SEEU não registra nenhuma homologada.'
+        : `Faltas graves: ${n} homologada${n>1?'s':''} no SEEU; ${marcados.length === 0 ? 'nenhuma nos 12 meses de cada decreto' : marcados.length === 1 ? `período de ${marcados[0]} marcado` : `períodos de ${listar(marcados)} marcados`}.`;
+    }
 
     function calcularParaDecreto(decretoKey, dados) {
       const decreto = DECRETOS[decretoKey];
@@ -3024,7 +3191,7 @@ video {
         penaTotalDias: dados.penaTotalDias,
         penaImpTempo: { anos: dados.anosImp, meses: dados.mesesImp, dias: dados.diasImp },
         penaComumTempo: { anos: dados.pcbAnos, meses: dados.pcbMeses, dias: dados.pcbDias },
-        faltaGrave,
+        faltaGrave, faltasLidas: faltaGrave ? faltasDoDecreto(decretoKey) : [],
         reqImpCalc, reqNaoImpCalc, fracaoNaoImpTexto,
         requisitoTotalDias,
         saldoDias, elegivelTemporal, elegivelTotal,
@@ -3460,7 +3627,7 @@ video {
                          ${!r.elegivelTemporal?`Faltam ${fmtLongo(r.saldoTempo)} para o requisito temporal global.`:''}
                          ${r.travaAutonoma && r.travaAutonoma.aplicavel && !r.travaImpeditivaAutonomaOk && !r.travaAutonoma.faltaDataInicio ? `Não foi cumprida a trava autônoma de 2/3 do(s) crime(s) impeditivo(s), contada a partir do início de cumprimento de cada delito (flagrante ou recaptura) até 25/12/${r.decretoKey} — conforme entendimento firmado pelo STJ (HC 890.929), STF (RHC em HC 1.043.692) e TJSP (Reg. 2026.0000162326), no sentido de que o lapso de 2/3 do crime impeditivo deve ser aferido de forma autônoma, não podendo ser preenchido por tempo cumprido anteriormente por crimes comuns.`:''}
                          ${r.travaAutonoma && r.travaAutonoma.faltaDataInicio ? `Não foi possível concluir a aferição autônoma da trava de 2/3: falta informar a data de início de cumprimento de pelo menos um delito impeditivo.`:''}
-                         ${r.faltaGrave?'Há falta grave registrada no período de verificação.':''}`
+                         ${r.faltaGrave?`Há falta grave registrada no período de verificação${r.faltasLidas.length?` (${listar(r.faltasLidas.map(textoDaFalta))})`:''}.`:''}`
                     }
                   </p>
                 </div>
@@ -3539,6 +3706,8 @@ video {
       document.getElementById('falta-grave-2024').checked = false;
       document.getElementById('falta-grave-2025').checked = false;
       document.getElementById('falta-grave-2026').checked = false;
+      prisoes = []; faltasGraves = []; avisosFaltas = [];
+      document.getElementById('info-faltas').textContent = 'As faltas graves homologadas são lidas do quadro de incidentes do SEEU.';
       document.getElementById('data-geracao').value = '';
 
       penaTotalSEEUOriginal = null;
@@ -3583,8 +3752,8 @@ video {
       document.getElementById('loading-content').classList.remove('hidden');
 
       try {
-        const texto = await extrairTextoPDF(file);
-        const dados = parsearPDF(texto);
+        const { texto, linhas } = await extrairTextoPDF(file);
+        const dados = parsearPDF(texto, linhas);
 
         document.getElementById('nome').value = dados.nome || '';
         document.getElementById('rg').value = dados.rg || '';
@@ -3637,6 +3806,8 @@ video {
 
         const resumoReincidencia = aplicarReincidenciaDoSEEU(); // também redesenha os processos
         const resumoInterrupcoes = aplicarInterrupcoesDoSEEU(dados);
+        const resumoPrisoes = aplicarPrisoesDoSEEU(dados);
+        const resumoFaltas = aplicarFaltasDoSEEU(dados);
         atualizarInfoPenas();
 
         const qtdP = dados.processos.length;
@@ -3651,8 +3822,7 @@ video {
           ${avisoDeConferencia().replace('class="aviso-conferencia', 'class="aviso-conferencia mt-3')}
           <ul class="mt-2 space-y-0.5 text-[11px] text-folha-700">
             ${processos.some(p => !p.isExtinto && diferencaDoProcesso(p) !== 0) ? '' : '<li>✓ Penas: os delitos somam a pena de cada processo.</li>'}
-            <li>${resumoReincidencia.startsWith('⚠️') ? '' : '✓ '}${resumoReincidencia}</li>
-            ${resumoInterrupcoes ? `<li>✓ ${resumoInterrupcoes}</li>` : ''}
+            ${[resumoReincidencia, resumoInterrupcoes, resumoPrisoes, resumoFaltas].filter(Boolean).map(r => `<li>${/^[⚠ℹ]/.test(r) ? '' : '✓ '}${r}</li>`).join('')}
           </ul>
         `);
       } catch (error) {
